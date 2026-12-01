@@ -17,6 +17,7 @@
     ../../modules/nixos/docker.nix
     ../../modules/nixos/docker-compose.nix
     ../../modules/nixos/edge-certs.nix
+    ../../modules/nixos/server-network.nix
   ];
 
   # Legacy BIOS boot with GRUB (not UEFI)

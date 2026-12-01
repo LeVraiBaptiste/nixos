@@ -162,6 +162,14 @@ changes. See [secrets.md](secrets.md).
   its `.gitignore` (database, `.storage/`, `secrets.yaml`) and the key are bootstrapped
   by hand once.
 
+### Uplinks
+
+`modules/nixos/server-network.nix`: the server is on Wi-Fi (USB adapter, 5 GHz) by default
+and on powerline (`eno2`) as a fallback, through route metrics: NetworkManager switches
+when the Wi-Fi association is lost, not when the Wi-Fi stays associated without working.
+Both are on the same subnet, hence the ARP sysctls. The SSID and password are in
+`secrets/server.yaml` (`wifi/ssid`, `wifi/psk`). `wake-desktop` always uses powerline.
+
 ## Deployment
 
 ```mermaid
