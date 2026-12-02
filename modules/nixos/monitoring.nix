@@ -32,7 +32,6 @@ let
       grafanaDashboard 1860 46
         "18yfc6cji2yfbcc8xsbqdxxsxmg3qf5n9aadz40wkm1mqmfxr3g5";
     docker = grafanaDashboard 15798 16 "06x00f3y10a4rcjvzk05qfhagj0fgp1sp6i4azd2psc5xmds7xhs";
-    ipmi = grafanaDashboard 15765 2 "1iznsnl5j0bnibzk1z41k9hchmm130m4sc09w983ifavn45bc2y8";
     qbittorrent = "${pkgs.prometheus-qbittorrent-exporter.src}/grafana/dashboard.json";
   };
 
