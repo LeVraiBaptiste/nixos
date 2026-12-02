@@ -17,6 +17,7 @@ if [ "$TARGET" = "$HOSTNAME" ]; then
 else
   nixos-rebuild switch --flake "$FLAKE#$TARGET" "${OVERRIDE[@]}" \
     --target-host "$TARGET" \
+    --use-substitutes \
     --elevate=sudo \
     --ask-elevate-password
 fi
