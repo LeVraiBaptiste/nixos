@@ -151,6 +151,9 @@ in
       QBITTORRENT_BASE_URL = "http://localhost:${toString vars.services.qbittorrent.port}";
       QBITTORRENT_USERNAME = "bat";
       QBITTORRENT_PASSWORD_FILE = "%d/password";
+      # qBittorrent >= 5.2 names its session cookie after the Web UI port (the
+      # exporter defaults to the old "SID" and every request then gets a 403)
+      QBITTORRENT_COOKIE_NAME = "QBT_SID_${toString vars.services.qbittorrent.port}";
       EXPORTER_HOST = "127.0.0.1";
       EXPORTER_PORT = toString ports.qbittorrent;
     };
