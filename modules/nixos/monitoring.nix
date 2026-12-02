@@ -2,6 +2,7 @@
 # Everything listens on 127.0.0.1; only Grafana is published, by Caddy behind Authelia.
 #   node_exporter          the machine (CPU, RAM, disks, network, systemd units)
 #   cAdvisor               each Docker container (CPU, RAM, network, disk I/O)
+#   dockerd                the engine itself (containers by state, actions)
 #   ipmi_exporter          the T330's BMC (temperatures, fans, power draw)
 #   qbittorrent-exporter   transfer speeds, torrents by state
 {
@@ -19,8 +20,8 @@ let
   # (${DS_PROMETHEUS}, ...) only resolve on a manual import: point them at the
   # provisioned datasource instead. Legacy string references ("prometheus", resolved
   # by name, which is "Prometheus") become {type, uid} objects. The Docker dashboard's
-  # "Running containers" counted container_last_seen, which comes back empty here: count
-  # the compose services that report memory instead (the root cgroup has no container).
+  # "Running containers" counted container_last_seen, which comes back empty here: ask
+  # the Docker engine instead (it also knows about stopped containers).
   grafanaDashboard =
     id: rev: sha256:
     pkgs.fetchurl {
@@ -46,7 +47,7 @@ let
                       and (.datasource | ascii_downcase) == "prometheus"
                    then .datasource = { type: "prometheus", uid: "prometheus" } else . end)
             | walk(if type == "string" and startswith("count(container_last_seen{")
-                   then "count(count by (container) (container_memory_usage_bytes{instance=~\"$node\",job=~\"$job\",container!=\"\"}))"
+                   then "sum(engine_daemon_container_states_containers{instance=~\"$node\",state=\"running\"})"
                    else . end)
             | del(.__inputs, .__requires, .id)' ${src} > $out/${name}.json
       '') dashboards
@@ -101,6 +102,7 @@ in
         scrape_interval = "1m";
         scrape_timeout = "30s";
       })
+      (scrape "docker" ports.docker { })
       (scrape "qbittorrent" ports.qbittorrent { })
     ];
 
@@ -129,6 +131,9 @@ in
     DeviceAllow = [ "/dev/ipmi0 rw" ];
     SupplementaryGroups = [ "ipmi" ];
   };
+
+  # The engine's own metrics endpoint (changing it restarts dockerd, and the containers)
+  virtualisation.docker.daemon.settings.metrics-addr = local ports.docker;
 
   services.cadvisor = {
     enable = true;

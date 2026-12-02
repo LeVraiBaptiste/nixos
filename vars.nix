@@ -61,6 +61,7 @@
     prometheus = 9090;
     node = 9100;
     cadvisor = 9338;
+    docker = 9323;
     ipmi = 9290;
     qbittorrent = 9352;
     grafana = 3000;
