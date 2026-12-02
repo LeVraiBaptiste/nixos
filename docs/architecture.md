@@ -98,6 +98,7 @@ sequenceDiagram
 | `bazarr`     | Bazarr         | Authelia                   |
 | `cleanuparr` | Cleanuparr     | Authelia                   |
 | `shelfarr`   | Shelfarr       | Authelia                   |
+| `grafana`    | Grafana        | Authelia (signs in the same user) |
 
 Adding a subdomain means touching both sides: `serverSubdomains` in `edge.nix` and a
 block in the server's Caddyfile. Apps hosted on `remote` itself just add their own
@@ -123,6 +124,7 @@ flowchart TB
         bazarr["Bazarr"]
         cleanuparr["Cleanuparr"]
         shelfarr["Shelfarr"]
+        grafana["Grafana"]
 
         subgraph vpn["gluetun network namespace"]
             qbit["qBittorrent"]
@@ -157,6 +159,11 @@ changes. See [secrets.md](secrets.md).
 
 ### Other server units
 
+- Monitoring (`modules/nixos/monitoring.nix`): Prometheus (30 days) scrapes node_exporter,
+  cAdvisor (per container), the IPMI exporter (BMC sensors) and a qBittorrent exporter, all
+  on 127.0.0.1. Grafana, behind Authelia, trusts the `Remote-User` header from Caddy and
+  provisions its datasource and dashboards from Nix. Containers in gluetun's namespace share
+  one network interface, so their traffic is reported together.
 - `ipmi-fan-control`: adjusts the T330's fans to the CPU temperature through IPMI, and
   hands control back to the firmware when stopped.
 - `ha-config-backup` (daily timer): commits `/srv/hass/config` and pushes it to a separate

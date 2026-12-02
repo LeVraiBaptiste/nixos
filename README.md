@@ -99,6 +99,7 @@ flowchart TB
         bazarr["Bazarr"]
         cleanuparr["Cleanuparr"]
         shelfarr["Shelfarr"]
+        grafana["Grafana"]
 
         subgraph vpn["gluetun network namespace"]
             qbit["qBittorrent"]

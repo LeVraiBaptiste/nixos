@@ -18,6 +18,7 @@
     ../../modules/nixos/docker-compose.nix
     ../../modules/nixos/edge-certs.nix
     ../../modules/nixos/server-network.nix
+    ../../modules/nixos/monitoring.nix
   ];
 
   # Legacy BIOS boot with GRUB (not UEFI)
@@ -153,6 +154,7 @@
       cleanuparr_port = toString vars.services.cleanuparr.port;
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
+      grafana_port = toString vars.monitoring.ports.grafana;
     };
     "authelia/configuration.yml" = pkgs.replaceVars ../../config/server/authelia/configuration.yml {
       inherit (vars) domain;

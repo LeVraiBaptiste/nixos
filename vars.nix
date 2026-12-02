@@ -56,6 +56,16 @@
     audiobookshelf.port = 13378;
   };
 
+  # Prometheus and its exporters, all on 127.0.0.1 (modules/nixos/monitoring.nix)
+  monitoring.ports = {
+    prometheus = 9090;
+    node = 9100;
+    cadvisor = 9338;
+    ipmi = 9290;
+    qbittorrent = 9352;
+    grafana = 3000;
+  };
+
   # ProtonVPN via gluetun (private key lives in secrets/server.yaml)
   gluetun = {
     vpnServiceProvider = "protonvpn";

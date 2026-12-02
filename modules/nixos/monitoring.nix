@@ -1,0 +1,252 @@
+# Metrics for the home server: Prometheus scrapes local exporters, Grafana shows them.
+# Everything listens on 127.0.0.1; only Grafana is published, by Caddy behind Authelia.
+#   node_exporter          the machine (CPU, RAM, disks, network, systemd units)
+#   cAdvisor               each Docker container (CPU, RAM, network, disk I/O)
+#   ipmi_exporter          the T330's BMC (temperatures, fans, power draw)
+#   qbittorrent-exporter   transfer speeds, torrents by state
+{
+  config,
+  lib,
+  pkgs,
+  vars,
+  ...
+}:
+let
+  ports = vars.monitoring.ports;
+  local = port: "127.0.0.1:${toString port}";
+
+  # Dashboards from grafana.com (revisions are immutable). Their datasource inputs
+  # (${DS_PROMETHEUS}, ...) only resolve on a manual import: point them at the
+  # provisioned datasource instead.
+  grafanaDashboard =
+    id: rev: sha256:
+    pkgs.fetchurl {
+      name = "grafana-dashboard-${toString id}-${toString rev}.json";
+      url = "https://grafana.com/api/dashboards/${toString id}/revisions/${toString rev}/download";
+      inherit sha256;
+    };
+
+  dashboards = {
+    node-exporter-full =
+      grafanaDashboard 1860 46
+        "18yfc6cji2yfbcc8xsbqdxxsxmg3qf5n9aadz40wkm1mqmfxr3g5";
+    docker = grafanaDashboard 15798 16 "06x00f3y10a4rcjvzk05qfhagj0fgp1sp6i4azd2psc5xmds7xhs";
+    ipmi = grafanaDashboard 15765 2 "1iznsnl5j0bnibzk1z41k9hchmm130m4sc09w983ifavn45bc2y8";
+    qbittorrent = "${pkgs.prometheus-qbittorrent-exporter.src}/grafana/dashboard.json";
+  };
+
+  dashboardsDir = pkgs.runCommand "grafana-dashboards" { nativeBuildInputs = [ pkgs.jq ]; } ''
+    mkdir $out
+    ${lib.concatStrings (
+      lib.mapAttrsToList (name: src: ''
+        jq 'walk(if type == "string" and test("^\\$\\{DS_[A-Za-z_-]+\\}$") then "prometheus" else . end)
+            | del(.__inputs, .__requires, .id)' ${src} > $out/${name}.json
+      '') dashboards
+    )}
+  '';
+
+  # Fixed instance label: dashboards show "server" rather than localhost:port
+  scrape =
+    job: port: extra:
+    {
+      job_name = job;
+      static_configs = [
+        {
+          targets = [ (local port) ];
+          labels.instance = "server";
+        }
+      ];
+    }
+    // extra;
+in
+{
+  services.prometheus = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+    port = ports.prometheus;
+    retentionTime = "30d";
+    globalConfig.scrape_interval = "30s";
+
+    scrapeConfigs = [
+      (scrape "prometheus" ports.prometheus { })
+      (scrape "node" ports.node { })
+      (scrape "cadvisor" ports.cadvisor {
+        # The Docker dashboard filters on `service` and `container`: both take the
+        # compose service name (qbittorrent rather than homelab-qbittorrent-1)
+        metric_relabel_configs = [
+          {
+            source_labels = [ "container_label_com_docker_compose_service" ];
+            target_label = "service";
+          }
+          {
+            source_labels = [ "container_label_com_docker_compose_service" ];
+            target_label = "container";
+          }
+          {
+            action = "labeldrop";
+            regex = "container_label_com_docker_compose_service";
+          }
+        ];
+      })
+      # Each scrape runs the freeipmi tools against the BMC: slow, and nothing moves fast
+      (scrape "ipmi" ports.ipmi {
+        scrape_interval = "1m";
+        scrape_timeout = "30s";
+      })
+      (scrape "qbittorrent" ports.qbittorrent { })
+    ];
+
+    exporters.node = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = ports.node;
+      enabledCollectors = [ "systemd" ];
+    };
+
+    exporters.ipmi = {
+      enable = true;
+      listenAddress = "127.0.0.1";
+      port = ports.ipmi;
+    };
+  };
+
+  # In-band IPMI goes through /dev/ipmi0 (root-only by default). The exporter's sandbox
+  # hides /dev entirely: let this one device through, via a dedicated group.
+  users.groups.ipmi = { };
+  services.udev.extraRules = ''
+    KERNEL=="ipmi[0-9]*", GROUP="ipmi", MODE="0660"
+  '';
+  systemd.services.prometheus-ipmi-exporter.serviceConfig = {
+    PrivateDevices = false;
+    DeviceAllow = [ "/dev/ipmi0 rw" ];
+    SupplementaryGroups = [ "ipmi" ];
+  };
+
+  services.cadvisor = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+    port = ports.cadvisor;
+    extraOptions = [
+      "--docker_only=true"
+      "--housekeeping_interval=30s"
+      # Docker labels become Prometheus labels: keep only the compose service name
+      # (the linuxserver images carry dozens of them)
+      "--store_container_labels=false"
+      "--whitelisted_container_labels=com.docker.compose.service"
+      "--disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp"
+    ];
+  };
+
+  # qBittorrent's Web UI is published by gluetun on localhost. The password stays in
+  # sops, handed to the unit as a credential.
+  sops.secrets."qbittorrent/password" = { };
+  systemd.services.prometheus-qbittorrent-exporter = {
+    description = "Prometheus exporter for qBittorrent";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "network.target"
+      "docker-compose.service"
+    ];
+    environment = {
+      QBITTORRENT_BASE_URL = "http://localhost:${toString vars.services.qbittorrent.port}";
+      QBITTORRENT_USERNAME = "bat";
+      QBITTORRENT_PASSWORD_FILE = "%d/password";
+      EXPORTER_HOST = "127.0.0.1";
+      EXPORTER_PORT = toString ports.qbittorrent;
+    };
+    serviceConfig = {
+      ExecStart = lib.getExe pkgs.prometheus-qbittorrent-exporter;
+      LoadCredential = "password:${config.sops.secrets."qbittorrent/password".path}";
+      DynamicUser = true;
+      Restart = "on-failure";
+      RestartSec = 30;
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      PrivateDevices = true;
+      RestrictAddressFamilies = [
+        "AF_INET"
+        "AF_INET6"
+      ];
+    };
+  };
+
+  services.grafana = {
+    enable = true;
+    settings = {
+      server = {
+        http_addr = "127.0.0.1";
+        http_port = ports.grafana;
+        domain = "grafana.${vars.domain}";
+        root_url = "https://grafana.${vars.domain}/";
+      };
+
+      # Authelia already authenticated the user: Caddy's forward_auth sets Remote-User
+      # (and strips any copy sent by the client). Only Caddy, on localhost, is trusted.
+      "auth.proxy" = {
+        enabled = true;
+        header_name = "Remote-User";
+        header_property = "username";
+        headers = "Name:Remote-Name Email:Remote-Email";
+        whitelist = "127.0.0.1, ::1";
+        auto_sign_up = true;
+      };
+      # No other way in: no login form, no basic auth on the API
+      auth.disable_login_form = true;
+      "auth.basic".enabled = false;
+      users.allow_sign_up = false;
+
+      security = {
+        # The Authelia user (vars.authelia.users) is Grafana's built-in server admin. Its password is never
+        # used (no login form), the default stays.
+        admin_user = "bat";
+        # Generated on first start, see ExecStartPre below
+        secret_key = "$__file{${config.services.grafana.dataDir}/secret_key}";
+        cookie_secure = true;
+      };
+
+      analytics = {
+        reporting_enabled = false;
+        check_for_updates = false;
+        check_for_plugin_updates = false;
+      };
+    };
+
+    provision = {
+      enable = true;
+      datasources.settings = {
+        apiVersion = 1;
+        datasources = [
+          {
+            name = "Prometheus";
+            type = "prometheus";
+            uid = "prometheus";
+            url = "http://${local ports.prometheus}";
+            isDefault = true;
+            jsonData.timeInterval = "30s";
+          }
+        ];
+      };
+      dashboards.settings = {
+        apiVersion = 1;
+        providers = [
+          {
+            name = "homelab";
+            options.path = dashboardsDir;
+          }
+        ];
+      };
+    };
+  };
+
+  systemd.services.grafana.serviceConfig.ExecStartPre = [
+    (pkgs.writeShellScript "grafana-secret-key" ''
+      key=${config.services.grafana.dataDir}/secret_key
+      if [ ! -s "$key" ]; then
+        umask 077
+        ${lib.getExe pkgs.openssl} rand -hex 32 > "$key"
+      fi
+    '')
+  ];
+}

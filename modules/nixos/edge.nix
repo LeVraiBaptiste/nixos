@@ -25,6 +25,7 @@ let
     "cleanuparr"
     "shelfarr"
     "audiobooks"
+    "grafana"
   ];
 
   serverHosts = map (sub: "${sub}.${vars.domain}") serverSubdomains;

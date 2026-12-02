@@ -99,3 +99,10 @@ audiobooks.@domain@ {
   import public_cert audiobooks.@domain@
   reverse_proxy localhost:@audiobookshelf_port@
 }
+
+# Grafana (signs the Authelia user in through the Remote-User header)
+grafana.@domain@ {
+  import public_cert grafana.@domain@
+  import authelia
+  reverse_proxy localhost:@grafana_port@
+}
