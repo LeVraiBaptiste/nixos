@@ -3,7 +3,6 @@
 #   node_exporter          the machine (CPU, RAM, disks, network, systemd units)
 #   cAdvisor               each Docker container (CPU, RAM, network, disk I/O)
 #   dockerd                the engine itself (containers by state, actions)
-#   ipmi_exporter          the T330's BMC (temperatures, fans, power draw)
 #   qbittorrent-exporter   transfer speeds, torrents by state
 {
   config,
@@ -97,11 +96,6 @@ in
           }
         ];
       })
-      # Each scrape runs the freeipmi tools against the BMC: slow, and nothing moves fast
-      (scrape "ipmi" ports.ipmi {
-        scrape_interval = "1m";
-        scrape_timeout = "30s";
-      })
       (scrape "docker" ports.docker { })
       (scrape "qbittorrent" ports.qbittorrent { })
     ];
@@ -112,24 +106,6 @@ in
       port = ports.node;
       enabledCollectors = [ "systemd" ];
     };
-
-    exporters.ipmi = {
-      enable = true;
-      listenAddress = "127.0.0.1";
-      port = ports.ipmi;
-    };
-  };
-
-  # In-band IPMI goes through /dev/ipmi0 (root-only by default). The exporter's sandbox
-  # hides /dev entirely: let this one device through, via a dedicated group.
-  users.groups.ipmi = { };
-  services.udev.extraRules = ''
-    KERNEL=="ipmi[0-9]*", GROUP="ipmi", MODE="0660"
-  '';
-  systemd.services.prometheus-ipmi-exporter.serviceConfig = {
-    PrivateDevices = false;
-    DeviceAllow = [ "/dev/ipmi0 rw" ];
-    SupplementaryGroups = [ "ipmi" ];
   };
 
   # The engine's own metrics endpoint (changing it restarts dockerd, and the containers)
