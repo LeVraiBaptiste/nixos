@@ -18,7 +18,9 @@ let
   # Dashboards from grafana.com (revisions are immutable). Their datasource inputs
   # (${DS_PROMETHEUS}, ...) only resolve on a manual import: point them at the
   # provisioned datasource instead. Legacy string references ("prometheus", resolved
-  # by name, which is "Prometheus") become {type, uid} objects.
+  # by name, which is "Prometheus") become {type, uid} objects. The Docker dashboard's
+  # "Running containers" counted container_last_seen, which comes back empty here: count
+  # the compose services that report memory instead (the root cgroup has no container).
   grafanaDashboard =
     id: rev: sha256:
     pkgs.fetchurl {
@@ -43,6 +45,9 @@ let
             | walk(if type == "object" and (.datasource | type) == "string"
                       and (.datasource | ascii_downcase) == "prometheus"
                    then .datasource = { type: "prometheus", uid: "prometheus" } else . end)
+            | walk(if type == "string" and startswith("count(container_last_seen{")
+                   then "count(count by (container) (container_memory_usage_bytes{instance=~\"$node\",job=~\"$job\",container!=\"\"}))"
+                   else . end)
             | del(.__inputs, .__requires, .id)' ${src} > $out/${name}.json
       '') dashboards
     )}
