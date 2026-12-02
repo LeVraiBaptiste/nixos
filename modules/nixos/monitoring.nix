@@ -209,6 +209,9 @@ in
         cookie_secure = true;
       };
 
+      # Open on the server overview rather than the welcome page
+      dashboards.default_home_dashboard_path = "${dashboardsDir}/node-exporter-full.json";
+
       analytics = {
         reporting_enabled = false;
         check_for_updates = false;
