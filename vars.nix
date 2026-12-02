@@ -51,6 +51,7 @@
     sonarr.port = 8989;
     radarr.port = 7878;
     bazarr.port = 6767;
+    cleanuparr.port = 11011;
     shelfarr.port = 5056;
     audiobookshelf.port = 13378;
   };

@@ -166,6 +166,23 @@ services:
       - /srv/media:/media
     restart: unless-stopped
 
+  # Queue janitor: strikes, then removes + blocklists stalled/metadata-stuck/failed
+  # downloads so Sonarr/Radarr search again. Configured in its web UI (API keys
+  # stay in /srv/cleanuparr). Reaches qBittorrent through gluetun's published port.
+  cleanuparr:
+    image: ghcr.io/cleanuparr/cleanuparr:latest
+    network_mode: host
+    environment:
+      PORT: "@cleanuparr_port@"
+      PUID: "1000"
+      PGID: "1000"
+      TZ: @timezone@
+    volumes:
+      - /srv/cleanuparr:/config
+      # Same path as qBittorrent/Sonarr, for hardlink checks in the download cleaner
+      - /srv/media:/media
+    restart: unless-stopped
+
   shelfarr:
     image: ghcr.io/pedro-revez-silva/shelfarr:latest
     network_mode: host

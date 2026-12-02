@@ -22,6 +22,7 @@ let
     "sonarr"
     "radarr"
     "bazarr"
+    "cleanuparr"
     "shelfarr"
     "audiobooks"
   ];

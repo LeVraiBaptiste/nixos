@@ -80,6 +80,13 @@ bazarr.@domain@ {
   reverse_proxy localhost:@bazarr_port@
 }
 
+# Cleanuparr
+cleanuparr.@domain@ {
+  import public_cert cleanuparr.@domain@
+  import authelia
+  reverse_proxy localhost:@cleanuparr_port@
+}
+
 # Shelfarr
 shelfarr.@domain@ {
   import public_cert shelfarr.@domain@

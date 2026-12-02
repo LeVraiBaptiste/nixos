@@ -97,6 +97,7 @@ flowchart TB
         sonarr["Sonarr"]
         radarr["Radarr"]
         bazarr["Bazarr"]
+        cleanuparr["Cleanuparr"]
         shelfarr["Shelfarr"]
 
         subgraph vpn["gluetun network namespace"]

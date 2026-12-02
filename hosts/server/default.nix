@@ -114,6 +114,7 @@
     "d /srv/sonarr 0755 1000 1000 -"
     "d /srv/radarr 0755 1000 1000 -"
     "d /srv/bazarr 0755 1000 1000 -"
+    "d /srv/cleanuparr 0755 1000 1000 -"
     "d /srv/shelfarr 0755 1000 1000 -"
     "d /srv/media/ebooks 0755 1000 1000 -"
     "d /srv/audiobookshelf/config 0755 1000 1000 -"
@@ -132,6 +133,7 @@
       gluetun_wireguard_addresses = vars.gluetun.wireguardAddresses;
       gluetun_server_countries = vars.gluetun.serverCountries;
       prowlarr_port = toString vars.services.prowlarr.port;
+      cleanuparr_port = toString vars.services.cleanuparr.port;
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
     };
@@ -148,6 +150,7 @@
       sonarr_port = toString vars.services.sonarr.port;
       radarr_port = toString vars.services.radarr.port;
       bazarr_port = toString vars.services.bazarr.port;
+      cleanuparr_port = toString vars.services.cleanuparr.port;
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
     };
