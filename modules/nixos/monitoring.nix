@@ -17,7 +17,8 @@ let
 
   # Dashboards from grafana.com (revisions are immutable). Their datasource inputs
   # (${DS_PROMETHEUS}, ...) only resolve on a manual import: point them at the
-  # provisioned datasource instead.
+  # provisioned datasource instead. Legacy string references ("prometheus", resolved
+  # by name, which is "Prometheus") become {type, uid} objects.
   grafanaDashboard =
     id: rev: sha256:
     pkgs.fetchurl {
@@ -39,7 +40,10 @@ let
     mkdir $out
     ${lib.concatStrings (
       lib.mapAttrsToList (name: src: ''
-        jq 'walk(if type == "string" and test("^\\$\\{DS_[A-Za-z_-]+\\}$") then "prometheus" else . end)
+        jq 'walk(if type == "string" and test("^\\$\\{DS_[A-Za-z_-]+\\}$"; "i") then "prometheus" else . end)
+            | walk(if type == "object" and (.datasource | type) == "string"
+                      and (.datasource | ascii_downcase) == "prometheus"
+                   then .datasource = { type: "prometheus", uid: "prometheus" } else . end)
             | del(.__inputs, .__requires, .id)' ${src} > $out/${name}.json
       '') dashboards
     )}
