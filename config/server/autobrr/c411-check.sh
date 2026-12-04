@@ -4,7 +4,8 @@
 #
 # 1. Disk budget: everything in qBittorrent's c411 category plus this torrent
 #    must stay under C411_BUDGET_BYTES.
-# 2. Swarm: C411 points need 41-200 seeders and upload needs leechers, so the
+# 2. Category: movies or TV only.
+# 3. Swarm: C411 points need 41-200 seeders and upload needs leechers, so the
 #    release (looked up through Prowlarr) must already draw leechers without
 #    being flooded with seeders.
 #
@@ -40,15 +41,23 @@ fi
 Q=$(jq -rn --arg v "$NAME" '$v|@uri')
 SWARM=$(curl -sf -m 60 -H "X-Api-Key: $PROWLARR_KEY" \
   "$PROWLARR_URL/api/v1/search?query=$Q&indexerIds=$C411_INDEXER_ID&type=search&limit=50" |
-  jq -r --arg n "$NAME" '[.[] | select(.title == $n)][0] | if . == null then "" else "\(.seeders // 0) \(.leechers // 0)" end')
+  jq -r --arg n "$NAME" '[.[] | select(.title == $n)][0]
+    | if . == null then "" else "\(.seeders // 0) \(.leechers // 0) \([.categories[]?.id] | min // 0)" end')
 if [ -z "$SWARM" ]; then
   log "not found on C411 through Prowlarr"
   exit 1
 fi
-# shellcheck disable=SC2086 # split "seeders leechers" on purpose
+# shellcheck disable=SC2086 # split "seeders leechers category" on purpose
 set -- $SWARM
 SEEDERS=$1
 LEECHERS=$2
+CATEGORY_ID=$3
+# Newznab ranges: 2000-2999 movies, 5000-5999 TV (keeps out books, audio, XXX)
+if ! { [ "$CATEGORY_ID" -ge 2000 ] && [ "$CATEGORY_ID" -lt 3000 ]; } &&
+  ! { [ "$CATEGORY_ID" -ge 5000 ] && [ "$CATEGORY_ID" -lt 6000 ]; }; then
+  log "category $CATEGORY_ID is neither movies nor TV"
+  exit 1
+fi
 if [ "$LEECHERS" -lt "$MIN_LEECHERS" ] || [ "$SEEDERS" -gt "$MAX_SEEDERS" ]; then
   log "swarm not worth it ($SEEDERS seeders, $LEECHERS leechers)"
   exit 1
