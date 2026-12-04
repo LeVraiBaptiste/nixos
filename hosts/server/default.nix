@@ -119,6 +119,9 @@
     "d /srv/cross-seed 0755 1000 1000 -"
     # cross-seed's hardlinks (same filesystem as the downloads)
     "d /srv/media/cross-seed 0755 1000 1000 -"
+    "d /srv/autobrr 0755 1000 1000 -"
+    # autobrr's C411 grabs (qBittorrent category c411, 100 GB budget)
+    "d /srv/media/c411 0755 1000 1000 -"
     "d /srv/shelfarr 0755 1000 1000 -"
     "d /srv/media/ebooks 0755 1000 1000 -"
     "d /srv/audiobookshelf/config 0755 1000 1000 -"
@@ -138,6 +141,9 @@
       gluetun_server_countries = vars.gluetun.serverCountries;
       prowlarr_port = toString vars.services.prowlarr.port;
       cleanuparr_port = toString vars.services.cleanuparr.port;
+      autobrr_port = toString vars.services.autobrr.port;
+      # Run by the container's sh, so a plain file rather than a Nix shell script
+      c411_check = ../../config/server/autobrr/c411-check.sh;
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
     };
@@ -155,6 +161,7 @@
       radarr_port = toString vars.services.radarr.port;
       bazarr_port = toString vars.services.bazarr.port;
       cleanuparr_port = toString vars.services.cleanuparr.port;
+      autobrr_port = toString vars.services.autobrr.port;
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
       grafana_port = toString vars.monitoring.ports.grafana;

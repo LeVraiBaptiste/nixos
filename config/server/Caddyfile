@@ -87,6 +87,13 @@ cleanuparr.@domain@ {
   reverse_proxy localhost:@cleanuparr_port@
 }
 
+# autobrr
+autobrr.@domain@ {
+  import public_cert autobrr.@domain@
+  import authelia
+  reverse_proxy localhost:@autobrr_port@
+}
+
 # Shelfarr
 shelfarr.@domain@ {
   import public_cert shelfarr.@domain@

@@ -1,0 +1,58 @@
+#!/bin/sh
+# autobrr external filter for C411 (exit 0 = grab, anything else = skip).
+#   c411-check.sh <torrent name> <size in bytes>
+#
+# 1. Disk budget: everything in qBittorrent's c411 category plus this torrent
+#    must stay under C411_BUDGET_BYTES.
+# 2. Swarm: C411 points need 41-200 seeders and upload needs leechers, so the
+#    release (looked up through Prowlarr) must already draw leechers without
+#    being flooded with seeders.
+#
+# Credentials come from /config/c411-check.env (server only, not in the repo):
+#   QBIT_URL QBIT_USER QBIT_PASS PROWLARR_URL PROWLARR_KEY C411_INDEXER_ID
+set -eu
+
+NAME="$1"
+SIZE="$2"
+# shellcheck source=/dev/null
+. /config/c411-check.env
+
+BUDGET="${C411_BUDGET_BYTES:-100000000000}"
+CATEGORY="${C411_CATEGORY:-c411}"
+MIN_LEECHERS="${C411_MIN_LEECHERS:-20}"
+MAX_SEEDERS="${C411_MAX_SEEDERS:-150}"
+
+log() { echo "c411-check: $NAME: $*" >&2; }
+
+# --- Disk budget ----------------------------------------------------------
+JAR=$(mktemp)
+trap 'rm -f "$JAR"' EXIT
+curl -sf -c "$JAR" --data-urlencode "username=$QBIT_USER" --data-urlencode "password=$QBIT_PASS" \
+  "$QBIT_URL/api/v2/auth/login" >/dev/null
+USED=$(curl -sf -b "$JAR" "$QBIT_URL/api/v2/torrents/info?category=$CATEGORY" | jq '[.[].size] | add // 0')
+if [ $((USED + SIZE)) -gt "$BUDGET" ]; then
+  log "over budget ($USED + $SIZE > $BUDGET bytes)"
+  exit 1
+fi
+
+# --- Swarm ------------------------------------------------------------------
+# Prowlarr's search API returns seeders and leechers per release
+Q=$(jq -rn --arg v "$NAME" '$v|@uri')
+SWARM=$(curl -sf -m 60 -H "X-Api-Key: $PROWLARR_KEY" \
+  "$PROWLARR_URL/api/v1/search?query=$Q&indexerIds=$C411_INDEXER_ID&type=search&limit=50" |
+  jq -r --arg n "$NAME" '[.[] | select(.title == $n)][0] | if . == null then "" else "\(.seeders // 0) \(.leechers // 0)" end')
+if [ -z "$SWARM" ]; then
+  log "not found on C411 through Prowlarr"
+  exit 1
+fi
+# shellcheck disable=SC2086 # split "seeders leechers" on purpose
+set -- $SWARM
+SEEDERS=$1
+LEECHERS=$2
+if [ "$LEECHERS" -lt "$MIN_LEECHERS" ] || [ "$SEEDERS" -gt "$MAX_SEEDERS" ]; then
+  log "swarm not worth it ($SEEDERS seeders, $LEECHERS leechers)"
+  exit 1
+fi
+
+log "grab ($SEEDERS seeders, $LEECHERS leechers, $USED bytes used)"
+exit 0

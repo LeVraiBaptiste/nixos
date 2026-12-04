@@ -97,6 +97,7 @@ sequenceDiagram
 | `radarr`     | Radarr         | Authelia                   |
 | `bazarr`     | Bazarr         | Authelia                   |
 | `cleanuparr` | Cleanuparr     | Authelia                   |
+| `autobrr`    | autobrr        | Authelia                   |
 | `shelfarr`   | Shelfarr       | Authelia                   |
 | `grafana`    | Grafana        | Authelia (signs in the same user) |
 
@@ -123,6 +124,7 @@ flowchart TB
         radarr["Radarr"]
         bazarr["Bazarr"]
         cleanuparr["Cleanuparr"]
+        autobrr["autobrr"]
         shelfarr["Shelfarr"]
         grafana["Grafana"]
 
@@ -210,10 +212,10 @@ with the committed placeholders (`private/example/`) fails an assertion.
   authelia/data/        sessions, storage (users file comes from /run/secrets)
   jellyfin/config/
   filebrowser/{data,database,config}/
-  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  shelfarr/
+  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  autobrr/  shelfarr/
   audiobookshelf/{config,metadata}/
   media/
-    downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/
+    downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/  c411/
 ```
 
 The directories are created by `systemd.tmpfiles` in `hosts/server/default.nix`.

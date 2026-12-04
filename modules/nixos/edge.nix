@@ -23,6 +23,7 @@ let
     "radarr"
     "bazarr"
     "cleanuparr"
+    "autobrr"
     "shelfarr"
     "audiobooks"
     "grafana"
