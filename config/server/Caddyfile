@@ -49,6 +49,10 @@ files.@domain@ {
 torrents.@domain@ {
   import public_cert torrents.@domain@
   import authelia
+  # qBittorrent's CSRF check answers 401 when the Referer host differs from
+  # Host, which is the case right after the Authelia login redirect
+  @from_authelia header Referer https://auth.@domain@/*
+  request_header @from_authelia -Referer
   reverse_proxy localhost:@qbittorrent_port@
 }
 
