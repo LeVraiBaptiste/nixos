@@ -63,7 +63,8 @@
     cadvisor = 9338;
     docker = 9323;
     qbittorrent = 9352;
-    grafana = 3000;
+    # Not 3000: Shelfarr (host network) runs Puma on 3000 behind Thruster
+    grafana = 3030;
   };
 
   # ProtonVPN via gluetun (private key lives in secrets/server.yaml)
