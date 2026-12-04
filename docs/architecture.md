@@ -133,6 +133,8 @@ flowchart TB
         end
     end
 
+    crossseed["cross-seed (no UI)"] -- "C411 torznab / inject" --> vpn
+
     vpn ==> proton(("ProtonVPN"))
     qbit --> media[("/srv/media")]
     media --> jellyfin
@@ -208,10 +210,10 @@ with the committed placeholders (`private/example/`) fails an assertion.
   authelia/data/        sessions, storage (users file comes from /run/secrets)
   jellyfin/config/
   filebrowser/{data,database,config}/
-  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  shelfarr/
+  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  shelfarr/
   audiobookshelf/{config,metadata}/
   media/
-    downloads/  tv/  movies/  ebooks/  audiobooks/
+    downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/
 ```
 
 The directories are created by `systemd.tmpfiles` in `hosts/server/default.nix`.

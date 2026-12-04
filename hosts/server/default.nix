@@ -116,6 +116,9 @@
     "d /srv/radarr 0755 1000 1000 -"
     "d /srv/bazarr 0755 1000 1000 -"
     "d /srv/cleanuparr 0755 1000 1000 -"
+    "d /srv/cross-seed 0755 1000 1000 -"
+    # cross-seed's hardlinks (same filesystem as the downloads)
+    "d /srv/media/cross-seed 0755 1000 1000 -"
     "d /srv/shelfarr 0755 1000 1000 -"
     "d /srv/media/ebooks 0755 1000 1000 -"
     "d /srv/audiobookshelf/config 0755 1000 1000 -"

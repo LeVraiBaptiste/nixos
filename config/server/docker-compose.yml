@@ -183,6 +183,24 @@ services:
       - /srv/media:/media
     restart: unless-stopped
 
+  # Finds the releases already on disk on private trackers (C411, via Prowlarr's
+  # torznab) and injects them into qBittorrent, hardlinked into /media/cross-seed:
+  # seeding there without downloading anything. Configured in
+  # /srv/cross-seed/config.js (API keys and the qBittorrent login stay there).
+  # Reaches Prowlarr and qBittorrent through gluetun's published ports.
+  cross-seed:
+    image: ghcr.io/cross-seed/cross-seed:6
+    network_mode: host
+    user: "1000:1000"
+    command: daemon
+    environment:
+      TZ: @timezone@
+    volumes:
+      - /srv/cross-seed:/config
+      # Same path as qBittorrent, so the hardlinks it injects resolve there too
+      - /srv/media:/media
+    restart: unless-stopped
+
   shelfarr:
     image: ghcr.io/pedro-revez-silva/shelfarr:latest
     network_mode: host
