@@ -1,0 +1,7 @@
+{
+  "uuid": "torrent-mode@levraibaptiste.github.io",
+  "name": "Torrent Mode",
+  "description": "Switch the home server's qBittorrent profile (pause, slow, limited, full) from the quick settings.",
+  "shell-version": ["49", "50", "51"],
+  "url": "https://github.com/LeVraiBaptiste"
+}

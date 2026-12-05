@@ -104,6 +104,7 @@
     ../../modules/nixos/media.nix
     ../../modules/nixos/qbittorrent.nix
     ../../modules/nixos/gamepad-desktop.nix
+    ../../modules/nixos/torrent-mode-gnome.nix
 
     # Home
     ../../modules/home/ssh.nix

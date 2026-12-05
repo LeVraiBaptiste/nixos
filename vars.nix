@@ -77,6 +77,22 @@
     serverCountries = "Netherlands,Switzerland,Sweden";
   };
 
+  # Torrent profiles switched from the GNOME quick settings (modules/nixos/torrent-mode-*.nix).
+  # Global qBittorrent limits in bytes/s, applied to download and upload alike.
+  torrentMode = {
+    limits = {
+      slow = 1048576; # 1 MiB/s
+      limited = 5242880; # 5 MiB/s
+    };
+    # Per-workstation keys without passphrase (~/.ssh/torrent-mode), only allowed to run
+    # torrent-mode on the server. Create one with:
+    #   ssh-keygen -t ed25519 -N "" -C torrent-mode@<host> -f ~/.ssh/torrent-mode
+    keys = {
+      desktop = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGvfCIlmBvRcwDt9HCZToIbDKMD/ywdi7sF1sB9xWk9 torrent-mode@desktop";
+      laptop = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAWR744Y5eyhE3BUpzMx3CIfn+FvdajU9amgxAh1iLq8 torrent-mode@laptop";
+    };
+  };
+
   authelia.users.bat = {
     displayname = "Bat";
   };

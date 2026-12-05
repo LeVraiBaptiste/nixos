@@ -19,6 +19,7 @@
     ../../modules/nixos/edge-certs.nix
     ../../modules/nixos/server-network.nix
     ../../modules/nixos/monitoring.nix
+    ../../modules/nixos/torrent-mode-server.nix
   ];
 
   # Legacy BIOS boot with GRUB (not UEFI)
@@ -310,10 +311,6 @@
 
   programs.fish.shellAliases = {
     rebuild-server = "/etc/nixos/scripts/rebuild.sh";
-    # Stop/start every torrent through the qBittorrent API, called from inside
-    # gluetun's network namespace so LocalHostAuth=false skips the login
-    torrents-stop = "docker exec homelab-gluetun-1 wget -qO- --post-data hashes=all http://127.0.0.1:${toString vars.services.qbittorrent.port}/api/v2/torrents/stop";
-    torrents-start = "docker exec homelab-gluetun-1 wget -qO- --post-data hashes=all http://127.0.0.1:${toString vars.services.qbittorrent.port}/api/v2/torrents/start";
   };
 
   system.stateVersion = "24.11";
