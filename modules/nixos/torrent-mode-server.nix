@@ -24,7 +24,8 @@ let
         fi
       }
 
-      status() {
+      # Profile from the torrent states and the global limits (transfer/info in $1)
+      profile() {
         # pause: every torrent is stopped (errored ones cannot be started anyway)
         if api torrents/info | jq -e 'length > 0 and all(.[]; .state | test("^(stopped|paused|error|missingFiles)"))' >/dev/null; then
           echo pause
@@ -35,7 +36,7 @@ let
           echo custom
           return
         fi
-        case "$(api transfer/info | jq -r '"\(.dl_rate_limit) \(.up_rate_limit)"')" in
+        case "$(jq -r '"\(.dl_rate_limit) \(.up_rate_limit)"' <<<"$1")" in
           "0 0") echo full ;;
           "${toString limits.slow} ${toString limits.slow}") echo slow ;;
           "${toString limits.limited} ${toString limits.limited}") echo limited ;;
@@ -56,7 +57,7 @@ let
       # (never word-split nor evaluated: only the exact words below are accepted)
       cmd="''${1:-''${SSH_ORIGINAL_COMMAND:-status}}"
       case "$cmd" in
-        status) status ;;
+        status) ;;
         pause) api torrents/stop hashes=all ;;
         slow) apply ${toString limits.slow} ;;
         limited) apply ${toString limits.limited} ;;
@@ -66,10 +67,16 @@ let
           exit 2
           ;;
       esac
-      # The new profile, without re-reading: the torrent states only refresh a moment later
-      if [ "$cmd" != status ]; then
-        echo "$cmd"
+
+      # Prints "<profile> <download> <upload>", current speeds in bytes/s. A new profile is
+      # printed as requested: the torrent states only refresh a moment later.
+      info=$(api transfer/info)
+      if [ "$cmd" = status ]; then
+        mode=$(profile "$info")
+      else
+        mode=$cmd
       fi
+      echo "$mode $(jq -r '"\(.dl_info_speed) \(.up_info_speed)"' <<<"$info")"
     '';
   };
 in

@@ -1,7 +1,8 @@
 // Quick settings tile switching the server's qBittorrent profile through
 // `ssh torrent-mode@server <profile>` (modules/nixos/torrent-mode-server.nix).
-// The state lives on the server only: it is read again each time the quick settings
-// open and every POLL_SECONDS, so every workstation shows the current profile.
+// The state lives on the server only: it is read again every POLL_SECONDS, and every
+// LIVE_SECONDS while the quick settings are open, so every workstation shows the current
+// profile and speeds. Each call is a one-shot SSH connection, nothing stays open.
 // @ssh@, @target@, @slow@ and @limited@ are substituted by modules/nixos/torrent-mode-gnome.nix.
 
 import GObject from 'gi://GObject';
@@ -16,16 +17,31 @@ import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/q
 const SSH = '@ssh@';
 const TARGET = '@target@';
 const POLL_SECONDS = 30;
+const LIVE_SECONDS = 2;
 const DEFAULT_ICON = 'folder-download-symbolic';
 
 const mib = bytes => `${bytes / 1048576} MB/s`;
 
 const PROFILES = [
-    {id: 'pause', label: 'Paused', short: 'Paused', icon: 'media-playback-pause-symbolic'},
-    {id: 'slow', label: `Very limited (${mib(@slow@)})`, short: `Very limited · ${mib(@slow@)}`, icon: 'power-profile-power-saver-symbolic'},
-    {id: 'limited', label: `Limited (${mib(@limited@)})`, short: `Limited · ${mib(@limited@)}`, icon: 'power-profile-balanced-symbolic'},
-    {id: 'full', label: 'Unlimited', short: 'Unlimited', icon: DEFAULT_ICON},
+    {id: 'pause', label: 'Paused', name: 'Paused', icon: 'media-playback-pause-symbolic'},
+    {id: 'slow', label: `Very limited (${mib(@slow@)})`, name: 'Very limited', icon: 'power-profile-power-saver-symbolic'},
+    {id: 'limited', label: `Limited (${mib(@limited@)})`, name: 'Limited', icon: 'power-profile-balanced-symbolic'},
+    {id: 'full', label: 'Unlimited', name: 'Unlimited', icon: DEFAULT_ICON},
 ];
+
+// [value, unit] of a speed in bytes/s
+function rate(bytes) {
+    if (bytes >= 1048576)
+        return [(bytes / 1048576).toFixed(1), 'MB/s'];
+    return [String(Math.round(bytes / 1024)), 'KB/s'];
+}
+
+// "↓ 12.4  ↑ 1.1 MB/s", the unit written once when both share it
+function speeds(down, up) {
+    const [d, du] = rate(down);
+    const [u, uu] = rate(up);
+    return du === uu ? `↓ ${d}  ↑ ${u} ${uu}` : `↓ ${d} ${du}  ↑ ${u} ${uu}`;
+}
 
 const TorrentToggle = GObject.registerClass({
     Signals: {'mode-changed': {}},
@@ -33,9 +49,11 @@ const TorrentToggle = GObject.registerClass({
     constructor() {
         super({title: 'Torrents', iconName: DEFAULT_ICON, toggleMode: false});
 
+        this._state = null;
         this._mode = null;
         this._resume = 'full';
         this._seq = 0;
+        this._inFlight = 0;
         this._cancellable = new Gio.Cancellable();
 
         this._items = new Map();
@@ -55,12 +73,14 @@ const TorrentToggle = GObject.registerClass({
         this._show(null, 'Loading…');
     }
 
+    // Skipped while a call is running: polls must not pile up on a slow link
     refresh() {
-        this._call('status');
+        if (this._inFlight === 0)
+            this._call('status');
     }
 
     setMode(mode) {
-        this._show(this._mode, 'Applying…');
+        this._show(this._state, 'Applying…');
         this._call(mode);
     }
 
@@ -73,12 +93,16 @@ const TorrentToggle = GObject.registerClass({
         try {
             const proc = Gio.Subprocess.new(argv,
                 Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+            this._inFlight++;
             proc.communicate_utf8_async(null, this._cancellable, (p, res) => {
-                let mode = null;
+                this._inFlight--;
+                let state = null;
                 try {
                     const [, stdout, stderr] = p.communicate_utf8_finish(res);
-                    if (p.get_successful())
-                        mode = stdout.trim().split('\n').pop();
+                    // "<profile> <download> <upload>"
+                    const [mode, down, up] = stdout.trim().split('\n').pop().split(' ');
+                    if (p.get_successful() && mode)
+                        state = {mode, down: Number(down) || 0, up: Number(up) || 0};
                     else
                         console.warn(`torrent-mode ${arg}: ${stderr.trim()}`);
                 } catch (e) {
@@ -87,7 +111,7 @@ const TorrentToggle = GObject.registerClass({
                     console.warn(`torrent-mode ${arg}: ${e.message}`);
                 }
                 if (seq === this._seq)
-                    this._show(mode);
+                    this._show(state);
             });
         } catch (e) {
             console.warn(`torrent-mode ${arg}: ${e.message}`);
@@ -95,26 +119,31 @@ const TorrentToggle = GObject.registerClass({
         }
     }
 
-    _show(mode, pending = null) {
+    // Tile: the speeds (the icon tells the profile). Menu header: profile and speeds.
+    _show(state, pending = null) {
+        this._state = state;
+        const mode = state?.mode ?? null;
         this._mode = mode;
         const profile = PROFILES.find(p => p.id === mode);
         if (profile && mode !== 'pause')
             this._resume = mode;
 
-        let subtitle;
-        if (pending)
-            subtitle = pending;
-        else if (profile)
-            subtitle = profile.short;
-        else if (mode === 'custom')
-            subtitle = 'Custom limits';
-        else
-            subtitle = 'Server unreachable';
+        let subtitle, header;
+        if (pending) {
+            subtitle = header = pending;
+        } else if (mode === null) {
+            subtitle = header = 'Server unreachable';
+        } else if (mode === 'pause') {
+            subtitle = header = profile.name;
+        } else {
+            subtitle = speeds(state.down, state.up);
+            header = `${profile?.name ?? 'Custom limits'} · ${subtitle}`;
+        }
 
         this.subtitle = subtitle;
         this.iconName = profile?.icon ?? DEFAULT_ICON;
         this.checked = mode !== null && mode !== 'pause';
-        this.menu.setHeader(this.iconName, 'Torrents', subtitle);
+        this.menu.setHeader(this.iconName, 'Torrents', header);
         for (const [id, item] of this._items)
             item.setOrnament(id === mode ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
 
@@ -148,16 +177,25 @@ class TorrentIndicator extends SystemIndicator {
         });
         this.quickSettingsItems.push(this._toggle);
 
+        // Live speeds while the quick settings are open, a slow poll otherwise
         const quickSettings = Main.panel.statusArea.quickSettings;
         this._menuOpenId = quickSettings.menu.connect('open-state-changed', (_menu, open) => {
             if (open)
                 this._toggle.refresh();
+            this._poll(open ? LIVE_SECONDS : POLL_SECONDS);
         });
-        this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, POLL_SECONDS, () => {
+        this._pollId = 0;
+        this._poll(POLL_SECONDS);
+        this._toggle.refresh();
+    }
+
+    _poll(seconds) {
+        if (this._pollId)
+            GLib.source_remove(this._pollId);
+        this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
             this._toggle.refresh();
             return GLib.SOURCE_CONTINUE;
         });
-        this._toggle.refresh();
     }
 
     destroy() {
