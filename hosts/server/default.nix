@@ -124,6 +124,7 @@
     "d /srv/autobrr 0755 1000 1000 -"
     # autobrr's C411 grabs (qBittorrent category c411, 100 GB budget)
     "d /srv/media/c411 0755 1000 1000 -"
+    "d /srv/qbit_manage 0755 1000 1000 -"
     "d /srv/shelfarr 0755 1000 1000 -"
     "d /srv/media/ebooks 0755 1000 1000 -"
     "d /srv/audiobookshelf/config 0755 1000 1000 -"
@@ -146,6 +147,9 @@
       autobrr_port = toString vars.services.autobrr.port;
       # Run by the container's sh, so a plain file rather than a Nix shell script
       c411_check = ../../config/server/autobrr/c411-check.sh;
+      qbit_manage_config = pkgs.replaceVars ../../config/server/qbit-manage/config.yml {
+        qbittorrent_port = toString vars.services.qbittorrent.port;
+      };
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
     };

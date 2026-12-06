@@ -1,0 +1,128 @@
+# qbit_manage: deletes the torrents whose files are no longer in the Jellyfin
+# library (no hardlink left in /media/tv or /media/movies), after a minimum
+# seeding time, through a recycle bin emptied after 7 days.
+#
+# The container sees /srv/media with the library folders masked by empty tmpfs
+# (docker-compose.yml), so ignore_root_dir counts the downloads/cross-seed links
+# as "internal" and only a link from the library keeps a torrent.
+#
+# Copied to /config/config.yml at start (qbit_manage writes missing defaults
+# into its config, so it can't be mounted read-only). Login from the env file
+# (QBIT_USER, QBIT_PASS) set in docker-compose.yml.
+
+commands:
+  dry_run: false
+  recheck: false
+  cat_update: false
+  tag_update: true # tracker tags (C411) and the private tag
+  rem_unregistered: false
+  tag_tracker_error: false
+  rem_orphaned: false
+  tag_nohardlinks: true
+  share_limits: true
+  skip_qb_version_check: false
+  skip_cleanup: false # empties the recycle bin
+
+qbt:
+  host: "localhost:@qbittorrent_port@"
+  user: !ENV QBIT_USER
+  pass: !ENV QBIT_PASS
+
+settings:
+  force_auto_tmm: false
+  tracker_error_tag: issue
+  nohardlinks_tag: noHL
+  stalled_tag: stalledDL
+  private_tag: private
+  share_limits_tag: ~share_limit
+  share_limits_min_seeding_time_tag: MinSeedTimeNotReached
+  share_limits_min_num_seeds_tag: MinSeedsNotMet
+  share_limits_last_active_tag: LastActiveLimitNotReached
+  cat_filter_completed: true
+  share_limits_filter_completed: true
+  tag_nohardlinks_filter_completed: true
+  rem_unregistered_filter_completed: false
+  cat_update_all: false
+  disable_qbt_default_share_limits: true
+  tag_stalled_torrents: false
+
+directory:
+  # Same paths as qBittorrent inside the container: no remote_dir
+  root_dir: /media
+  # Same bind mount as downloads and cross-seed, so moving there is a rename
+  # (and /srv/media itself is root-owned)
+  recycle_bin: /media/downloads/.RecycleBin
+  torrents_dir: /BT_backup
+
+cat:
+  tv-sonarr: /media/downloads
+  radarr: /media/downloads
+  tv-C411: /media/downloads
+  books: /media/downloads
+  c411: /media/c411
+  cross-seed-link: /media/cross-seed
+
+tracker:
+  c411:
+    tag: C411
+  other:
+    tag: public
+
+nohardlinks:
+  global_options:
+    # Ignore the links inside /media (downloads <-> cross-seed); the library is masked
+    ignore_root_dir: true
+  tv-sonarr:
+  radarr:
+  tv-C411:
+  # Cross-seeded copies go too once the original left the library
+  cross-seed-link:
+  # Not here: c411 (autobrr's ratio seeding, own 100 GB budget) and books
+
+share_limits:
+  # C411 (private): 72 h of seeding before deletion, against hit and run
+  noHL-private:
+    priority: 1
+    include_all_tags:
+      - noHL
+    include_any_tags:
+      - C411
+      - private
+    categories:
+      - tv-sonarr
+      - radarr
+      - tv-C411
+      - cross-seed-link
+    max_seeding_time: 72h
+    cleanup: true
+    share_limit_action: Default
+  # Public trackers: a day of grace, in case Sonarr/Radarr hasn't imported yet
+  noHL:
+    priority: 2
+    include_all_tags:
+      - noHL
+    categories:
+      - tv-sonarr
+      - radarr
+      - tv-C411
+      - cross-seed-link
+    max_seeding_time: 1d
+    cleanup: true
+    share_limit_action: Default
+  # Torrents matching no group keep their limits untouched
+
+recyclebin:
+  enabled: true
+  empty_after_x_days: 7
+  save_torrents: true
+  split_by_category: false
+
+orphaned:
+  empty_after_x_days: 7
+  min_file_age_minutes: 30
+  max_orphaned_files_to_delete: 50
+
+webhooks:
+  error:
+  run_start:
+  run_end:

@@ -201,6 +201,38 @@ services:
       - /srv/media:/media
     restart: unless-stopped
 
+  # Deletes the torrents no longer in the Jellyfin library (no hardlink from
+  # /media/tv or /media/movies) once seeded 72 h on C411 / 1 day elsewhere,
+  # through /srv/media/downloads/.RecycleBin (emptied after 7 days). Config in
+  # config/server/qbit-manage/config.yml, qBittorrent login (QBIT_USER,
+  # QBIT_PASS) shared with autobrr's c411-check.env. Every hour.
+  qbit-manage:
+    image: ghcr.io/stuffanthings/qbit_manage:latest
+    network_mode: host
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: @timezone@
+      # A run takes several minutes (hardlink scan of /srv/media)
+      QBT_SCHEDULE: "60"
+      QBT_CONFIG_DIR: /config
+    env_file: /srv/autobrr/c411-check.env
+    # qbit_manage writes missing defaults into its config: run on a copy
+    command: >-
+      sh -c 'cp /seed/config.yml /config/config.yml && exec python3 qbit_manage.py'
+    volumes:
+      - /srv/qbit_manage:/config
+      - @qbit_manage_config@:/seed/config.yml:ro
+      - /srv/qbittorrent/qBittorrent/BT_backup:/BT_backup:ro
+      - /srv/media:/media
+    # Hide the library: its hardlinks then count as "outside root_dir"
+    tmpfs:
+      - /media/tv:ro
+      - /media/movies:ro
+      - /media/ebooks:ro
+      - /media/audiobooks:ro
+    restart: unless-stopped
+
   # Watches C411's new releases (torznab feed through Prowlarr) and sends the
   # ones worth seeding to qBittorrent, category c411. c411-check.sh gates each
   # grab on the 100 GB budget and the release's swarm. Configured in its web UI
