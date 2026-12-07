@@ -132,6 +132,38 @@
     "d /srv/media/audiobooks 0755 1000 1000 -"
   ];
 
+  # Jellyfin branding (custom CSS: ElegantFin theme), declared here instead of in
+  # the dashboard. Copied rather than bind-mounted read-only so Jellyfin can still
+  # rewrite its own config file; changes made in the dashboard are overwritten
+  # the next time this file changes. The container restarts only on a change.
+  systemd.services.jellyfin-branding =
+    let
+      branding = ../../config/server/jellyfin/branding.xml;
+    in
+    {
+      description = "Apply the declared Jellyfin branding (ElegantFin theme)";
+      after = [ "docker-compose.service" ];
+      requires = [ "docker-compose.service" ];
+      wantedBy = [ "multi-user.target" ];
+      restartTriggers = [ branding ];
+      path = [
+        pkgs.docker
+        pkgs.diffutils
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        WorkingDirectory = "/etc/docker-compose";
+      };
+      script = ''
+        dest=/srv/jellyfin/config/config/branding.xml
+        if ! cmp -s ${branding} "$dest"; then
+          install -D -m 0644 ${branding} "$dest"
+          docker compose -p homelab restart jellyfin
+        fi
+      '';
+    };
+
   homelab.compose.files = {
     "docker-compose.yml" = pkgs.replaceVars ../../config/server/docker-compose.yml {
       inherit (vars) timezone;
