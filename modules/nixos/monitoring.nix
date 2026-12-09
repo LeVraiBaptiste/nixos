@@ -5,6 +5,7 @@
 #   dockerd                the engine itself (containers by state, actions)
 #   qbittorrent-exporter   transfer speeds, torrents by state
 #   ipmi_exporter          the iDRAC's sensors, including the power drawn at the wall
+#   smartctl_exporter      SMART health of each physical disk, behind the PERC included
 {
   config,
   lib,
@@ -37,7 +38,18 @@ let
     docker = grafanaDashboard 15798 16 "06x00f3y10a4rcjvzk05qfhagj0fgp1sp6i4azd2psc5xmds7xhs";
     qbittorrent = "${pkgs.prometheus-qbittorrent-exporter.src}/grafana/dashboard.json";
     power = pkgs.writeText "power.json" (builtins.toJSON powerDashboard);
+    disks = pkgs.writeText "disks.json" (builtins.toJSON disksDashboard);
   };
+
+  # Physical disks read through SMART. The RAID 5 members sit behind the PERC H730,
+  # which only exposes the virtual disk (/dev/sda): smartctl reaches them through the
+  # controller (`-d megaraid,N` on SCSI host 0). Their labels become raid-N below.
+  smartDevices = map (n: "/dev/bus/0;megaraid,${toString n}") [
+    0
+    1
+    2
+    3
+  ];
 
   dashboardsDir = pkgs.runCommand "grafana-dashboards" { nativeBuildInputs = [ pkgs.jq ]; } ''
     mkdir $out
@@ -57,7 +69,7 @@ let
 
   # Power drawn by the server, as measured by the PSUs and reported by the iDRAC (DCMI)
   power = "ipmi_dcmi_power_consumption_watts{instance=\"server\"}";
-  powerPanel =
+  panel =
     id: type: title: gridPos: extra:
     {
       inherit
@@ -83,7 +95,7 @@ let
     refresh = "1m";
     schemaVersion = 39;
     panels = [
-      (powerPanel 1 "stat" "Now"
+      (panel 1 "stat" "Now"
         {
           x = 0;
           y = 0;
@@ -100,7 +112,7 @@ let
           fieldConfig.defaults.unit = "watt";
         }
       )
-      (powerPanel 2 "stat" "Average over the range"
+      (panel 2 "stat" "Average over the range"
         {
           x = 6;
           y = 0;
@@ -117,7 +129,7 @@ let
           fieldConfig.defaults.unit = "watt";
         }
       )
-      (powerPanel 3 "stat" "Energy over the range"
+      (panel 3 "stat" "Energy over the range"
         {
           x = 12;
           y = 0;
@@ -137,7 +149,7 @@ let
           };
         }
       )
-      (powerPanel 4 "stat" "Projected per year"
+      (panel 4 "stat" "Projected per year"
         {
           x = 18;
           y = 0;
@@ -157,7 +169,7 @@ let
           };
         }
       )
-      (powerPanel 5 "timeseries" "Power"
+      (panel 5 "timeseries" "Power"
         {
           x = 0;
           y = 5;
@@ -178,7 +190,7 @@ let
           };
         }
       )
-      (powerPanel 6 "barchart" "Energy per day"
+      (panel 6 "barchart" "Energy per day"
         {
           x = 0;
           y = 15;
@@ -199,6 +211,252 @@ let
             decimals = 2;
           };
           options.xTickLabelSpacing = 100;
+        }
+      )
+    ];
+  };
+
+  # SMART metrics, one series per disk, named after the drive model ("TOSHIBA MG04ACA100NY
+  # · raid-0"): smartctl_device carries the model as a label and is always 1
+  withModel =
+    expr: "${expr} * on(device) group_left(model_name) smartctl_device{instance=\"server\"}";
+  smartAttr =
+    name:
+    withModel "smartctl_device_attribute{instance=\"server\",attribute_name=\"${name}\",attribute_value_type=\"raw\"}";
+  diskLegend = "{{model_name}} · {{device}}";
+
+  # One value per disk, colored by thresholds (or by value mappings)
+  # The latest value only (an instant query): a range query aligns its points on the
+  # step (20 min over 7 days), and shows nothing until a point falls after the data starts
+  diskStat =
+    id: title: gridPos: expr: defaults:
+    panel id "stat" title gridPos {
+      targets = [
+        {
+          refId = "A";
+          inherit expr;
+          legendFormat = diskLegend;
+          instant = true;
+          range = false;
+        }
+      ];
+      fieldConfig.defaults = {
+        noValue = "—";
+      }
+      // defaults;
+      options = {
+        reduceOptions.calcs = [ "lastNotNull" ];
+        textMode = "value_and_name";
+        colorMode = "background";
+        graphMode = "none";
+        orientation = "horizontal";
+      };
+    };
+  thresholds = steps: {
+    mode = "absolute";
+    steps = map (s: {
+      inherit (s) color;
+      value = s.from;
+    }) steps;
+  };
+  # A counter that must stay at 0: green, red from the first sector
+  zeroOrRed = thresholds [
+    {
+      color = "green";
+      from = null;
+    }
+    {
+      color = "red";
+      from = 1;
+    }
+  ];
+
+  disksDashboard = {
+    uid = "disks";
+    title = "Disks";
+    tags = [ "server" ];
+    time = {
+      from = "now-7d";
+      to = "now";
+    };
+    refresh = "5m";
+    schemaVersion = 39;
+    panels = [
+      (diskStat 1 "SMART health"
+        {
+          x = 0;
+          y = 0;
+          w = 8;
+          h = 7;
+        }
+        (withModel "smartctl_device_smart_status{instance=\"server\"}")
+        {
+          mappings = [
+            {
+              type = "value";
+              options = {
+                "1" = {
+                  text = "OK";
+                  color = "green";
+                };
+                "0" = {
+                  text = "FAILING";
+                  color = "red";
+                };
+              };
+            }
+          ];
+        }
+      )
+      (diskStat 2 "Power-on time"
+        {
+          x = 8;
+          y = 0;
+          w = 8;
+          h = 7;
+        }
+        (withModel "smartctl_device_power_on_seconds{instance=\"server\"}")
+        {
+          unit = "s";
+          decimals = 1;
+          color.mode = "fixed";
+          color.fixedColor = "blue";
+        }
+      )
+      (diskStat 3 "Temperature"
+        {
+          x = 16;
+          y = 0;
+          w = 8;
+          h = 7;
+        }
+        (withModel "smartctl_device_temperature{instance=\"server\",temperature_type=\"current\"}")
+        {
+          unit = "celsius";
+          thresholds = thresholds [
+            {
+              color = "green";
+              from = null;
+            }
+            {
+              color = "orange";
+              from = 45;
+            }
+            {
+              color = "red";
+              from = 50;
+            }
+          ];
+        }
+      )
+      # The wear indicators: a disk that is going accumulates bad sectors
+      (diskStat 4 "Reallocated sectors" {
+        x = 0;
+        y = 7;
+        w = 5;
+        h = 7;
+      } (smartAttr "Reallocated_Sector_Ct") { thresholds = zeroOrRed; })
+      (diskStat 5 "Pending sectors" {
+        x = 5;
+        y = 7;
+        w = 5;
+        h = 7;
+      } (smartAttr "Current_Pending_Sector") { thresholds = zeroOrRed; })
+      (diskStat 6 "Uncorrectable sectors" {
+        x = 10;
+        y = 7;
+        w = 5;
+        h = 7;
+      } (smartAttr "Offline_Uncorrectable") { thresholds = zeroOrRed; })
+      # Transfer errors between the disk and the backplane (cable, connector), not
+      # the platters: only a count that keeps growing matters
+      (diskStat 7 "Link (CRC) errors"
+        {
+          x = 15;
+          y = 7;
+          w = 5;
+          h = 7;
+        }
+        (smartAttr "UDMA_CRC_Error_Count")
+        {
+          thresholds = thresholds [
+            {
+              color = "green";
+              from = null;
+            }
+            {
+              color = "orange";
+              from = 1;
+            }
+            {
+              color = "red";
+              from = 10;
+            }
+          ];
+        }
+      )
+      # Errors the disk logged itself (failed reads, timeouts, link resets): smartctl -l
+      # error shows the details. A few old entries are common, new ones are not.
+      (diskStat 10 "Logged errors"
+        {
+          x = 20;
+          y = 7;
+          w = 4;
+          h = 7;
+        }
+        (withModel "smartctl_device_error_log_count{instance=\"server\",error_log_type=\"summary\"}")
+        {
+          thresholds = thresholds [
+            {
+              color = "green";
+              from = null;
+            }
+            {
+              color = "orange";
+              from = 1;
+            }
+          ];
+        }
+      )
+      (panel 8 "timeseries" "Temperature"
+        {
+          x = 0;
+          y = 14;
+          w = 12;
+          h = 9;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = withModel "smartctl_device_temperature{instance=\"server\",temperature_type=\"current\"}";
+              legendFormat = diskLegend;
+            }
+          ];
+          fieldConfig.defaults.unit = "celsius";
+        }
+      )
+      # Bad sectors and link errors over time, to spot a disk that starts degrading
+      (panel 9 "timeseries" "Error counters"
+        {
+          x = 12;
+          y = 14;
+          w = 12;
+          h = 9;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = withModel "smartctl_device_attribute{instance=\"server\",attribute_value_type=\"raw\",attribute_name=~\"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable|UDMA_CRC_Error_Count\"}";
+              legendFormat = "{{model_name}} · {{device}} · {{attribute_name}}";
+            }
+          ];
+          fieldConfig.defaults = {
+            decimals = 0;
+            custom.drawStyle = "line";
+            custom.lineInterpolation = "stepAfter";
+          };
         }
       )
     ];
@@ -251,6 +509,17 @@ in
       (scrape "qbittorrent" ports.qbittorrent { })
       # Reading the BMC takes a few seconds
       (scrape "ipmi" ports.ipmi { scrape_timeout = "25s"; })
+      (scrape "smartctl" ports.smartctl {
+        # bus_0_megaraid_2 → raid-2 (the disk's number on the PERC)
+        metric_relabel_configs = [
+          {
+            source_labels = [ "device" ];
+            regex = "bus_0_megaraid_([0-9]+)";
+            target_label = "device";
+            replacement = "raid-$1";
+          }
+        ];
+      })
     ];
 
     exporters.node = {
@@ -277,6 +546,37 @@ in
         };
       };
     };
+  };
+
+  # SMART data changes slowly: smartctl runs at most once a minute per disk, whatever
+  # the scrape interval
+  services.prometheus.exporters.smartctl = {
+    enable = true;
+    listenAddress = "127.0.0.1";
+    port = ports.smartctl;
+    devices = smartDevices;
+  };
+
+  # smartctl talks to the PERC through /dev/megaraid_sas_ioctl_node, a character
+  # device the driver registers without creating it: smartctl looks its major number
+  # up in /proc/devices and mknods it, which the sandboxed exporter cannot do (and the
+  # node would be root-only). Create it at start, as root, readable by the exporter's
+  # group; the ioctl itself also needs CAP_SYS_ADMIN, which the module grants.
+  systemd.services.prometheus-smartctl-exporter.serviceConfig = {
+    ExecStartPre = [
+      "+${pkgs.writeShellScript "megaraid-ioctl-node" ''
+        set -eu
+        node=/dev/megaraid_sas_ioctl_node
+        major=$(${lib.getExe pkgs.gawk} '$2 == "megaraid_sas_ioctl" { print $1 }' /proc/devices)
+        [ -n "$major" ] || { echo "megaraid_sas_ioctl not registered" >&2; exit 1; }
+        [ -c "$node" ] || ${pkgs.coreutils}/bin/mknod "$node" c "$major" 0
+        ${pkgs.coreutils}/bin/chgrp smartctl-exporter-access "$node"
+        ${pkgs.coreutils}/bin/chmod 0660 "$node"
+      ''}"
+    ];
+    DeviceAllow = lib.mkOverride 50 [ "char-megaraid_sas_ioctl rw" ];
+    # smartctl reads /proc/devices to find the PERC's node
+    ProcSubset = lib.mkForce "all";
   };
 
   # The exporter is denied every device by default: let it open the BMC, through a

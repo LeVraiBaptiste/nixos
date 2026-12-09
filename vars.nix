@@ -65,6 +65,7 @@
     docker = 9323;
     qbittorrent = 9352;
     ipmi = 9290;
+    smartctl = 9633;
     # Not 3000: Shelfarr (host network) runs Puma on 3000 behind Thruster
     grafana = 3030;
   };
