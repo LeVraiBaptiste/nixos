@@ -16,6 +16,8 @@ let
       pkgs.docker
       pkgs.jq
       pkgs.coreutils
+      pkgs.gawk
+      pkgs.gnugrep
     ];
     text = ''
       gluetun=homelab-gluetun-1
@@ -81,6 +83,20 @@ let
       listen=$(jq -r .listen_port <<<"$prefs")
       if [ "$listen" != "$port" ]; then
         echo "qBittorrent listens on $listen instead of the forwarded port $port"
+        push_port "$port"
+        exit $?
+      fi
+
+      # Right port, but not bound on the tunnel: qBittorrent keeps its other sockets
+      # when this one fails ("Address in use" on a port change), so it stays firewalled
+      # and its outgoing traffic is dropped by gluetun's firewall. Changing the port and
+      # back makes it rebind.
+      tun_ip=$(docker exec "$gluetun" ip -4 -o addr show tun0 | awk '{split($4, a, "/"); print a[1]}')
+      if [ -n "$tun_ip" ] &&
+        ! docker exec homelab-qbittorrent-1 netstat -tln | grep -q " $tun_ip:$port "; then
+        echo "qBittorrent is not listening on the tunnel ($tun_ip:$port), rebinding"
+        qbit setPreferences --post-data 'json={"listen_port":0}' >/dev/null
+        sleep 5
         push_port "$port"
       fi
     '';
