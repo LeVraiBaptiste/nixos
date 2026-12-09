@@ -217,9 +217,11 @@ services:
       QBT_SCHEDULE: "60"
       QBT_CONFIG_DIR: /config
     env_file: /srv/autobrr/c411-check.env
-    # qbit_manage writes missing defaults into its config: run on a copy
+    # qbit_manage writes missing defaults into its config: run on a writable copy
+    # (the seed comes from the Nix store, read-only, and cp keeps that mode)
     command: >-
-      sh -c 'cp /seed/config.yml /config/config.yml && exec python3 qbit_manage.py'
+      sh -c 'rm -f /config/config.yml && cp /seed/config.yml /config/config.yml
+      && chmod 644 /config/config.yml && exec python3 qbit_manage.py'
     volumes:
       - /srv/qbit_manage:/config
       - @qbit_manage_config@:/seed/config.yml:ro
