@@ -83,6 +83,22 @@
     };
   };
 
+  # autobrr's torrents are ratio seeding only: once qbit_manage drops them
+  # (config/server/qbit-manage/config.yml), their files go straight away
+  # instead of sitting 7 days in the recycle bin
+  systemd.services.autobrr-recycle-purge = {
+    description = "Empty the recycle bin of autobrr's dropped torrents";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.coreutils}/bin/rm -rf /srv/media/downloads/.RecycleBin/autobrr";
+    };
+  };
+
+  systemd.timers.autobrr-recycle-purge = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnCalendar = "*:0/15";
+  };
+
   # Nebula: SSH for workstations; Caddy for workstations and for the edge on remote
   homelab.nebula.inbound = [
     {
@@ -124,8 +140,8 @@
     # cross-seed's hardlinks (same filesystem as the downloads)
     "d /srv/media/cross-seed 0755 1000 1000 -"
     "d /srv/autobrr 0755 1000 1000 -"
-    # autobrr's C411 grabs (qBittorrent category c411, 100 GB budget)
-    "d /srv/media/c411 0755 1000 1000 -"
+    # autobrr's C411 grabs (qBittorrent category autobrr, 100 GB budget)
+    "d /srv/media/autobrr 0755 1000 1000 -"
     "d /srv/qbit_manage 0755 1000 1000 -"
     "d /srv/shelfarr 0755 1000 1000 -"
     "d /srv/media/ebooks 0755 1000 1000 -"

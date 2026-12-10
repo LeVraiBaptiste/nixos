@@ -59,7 +59,7 @@ cat:
   radarr: /media/downloads
   tv-C411: /media/downloads
   books: /media/downloads
-  c411: /media/c411
+  autobrr: /media/autobrr
   cross-seed-link: /media/cross-seed
 
 tracker:
@@ -77,7 +77,7 @@ nohardlinks:
   tv-C411:
   # Cross-seeded copies go too once the original left the library
   cross-seed-link:
-  # Not here: c411 (autobrr's ratio seeding, own 100 GB budget) and books
+  # Not here: autobrr (ratio seeding, its own group below) and books
 
 share_limits:
   # C411 (private): 72 h of seeding before deletion, against hit and run
@@ -107,6 +107,22 @@ share_limits:
       - tv-C411
       - cross-seed-link
     max_seeding_time: 1d
+    cleanup: true
+    share_limit_action: Default
+  # autobrr's ratio seeding on C411 (100 GB budget, see c411-check.sh). A
+  # torrent goes once it has seeded the 72 h C411 requires, has sent nothing
+  # for a day (min_last_active gates every limit), and has paid its way back
+  # (ratio 1), or after 14 days for the duds that never will, so they can't
+  # hold the budget forever. Its files skip the 7 days in the recycle bin
+  # (purged by autobrr-recycle-purge on the host).
+  autobrr:
+    priority: 3
+    categories:
+      - autobrr
+    min_seeding_time: 72h
+    min_last_active: 24h
+    max_ratio: 1
+    max_seeding_time: 14d
     cleanup: true
     share_limit_action: Default
   # Torrents matching no group keep their limits untouched

@@ -236,7 +236,7 @@ services:
     restart: unless-stopped
 
   # Watches C411's new releases (torznab feed through Prowlarr) and sends the
-  # ones worth seeding to qBittorrent, category c411. c411-check.sh gates each
+  # ones worth seeding to qBittorrent, category autobrr. c411-check.sh gates each
   # grab on the 100 GB budget and the release's swarm. Configured in its web UI
   # (state and credentials stay in /srv/autobrr).
   autobrr:

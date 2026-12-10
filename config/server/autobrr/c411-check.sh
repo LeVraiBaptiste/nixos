@@ -2,8 +2,9 @@
 # autobrr external filter for C411 (exit 0 = grab, anything else = skip).
 #   c411-check.sh <torrent name> <size in bytes>
 #
-# 1. Disk budget: everything in qBittorrent's c411 category plus this torrent
-#    must stay under C411_BUDGET_BYTES.
+# 1. Disk budget: everything in qBittorrent's autobrr category plus this torrent
+#    must stay under C411_BUDGET_BYTES. qbit_manage frees it (share limit
+#    group "autobrr": 72 h seeded and a day without upload).
 # 2. Category: movies or TV only.
 # 3. Swarm: C411 points need 41-200 seeders and upload needs leechers, so the
 #    release (looked up through Prowlarr) must already draw leechers without
@@ -19,7 +20,7 @@ SIZE="$2"
 . /config/c411-check.env
 
 BUDGET="${C411_BUDGET_BYTES:-100000000000}"
-CATEGORY="${C411_CATEGORY:-c411}"
+CATEGORY="${C411_CATEGORY:-autobrr}"
 MIN_LEECHERS="${C411_MIN_LEECHERS:-20}"
 MAX_SEEDERS="${C411_MAX_SEEDERS:-150}"
 
