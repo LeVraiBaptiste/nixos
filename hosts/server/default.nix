@@ -28,7 +28,9 @@
   boot.loader.efi.canTouchEfiVariables = false;
   boot.loader.grub = {
     enable = true;
-    device = "/dev/sda";
+    # The PERC RAID 5 virtual disk, by its WWN: /dev/sdX letters can shift
+    # once other disks (Non-RAID HDDs, SSD) sit on the controller
+    device = "/dev/disk/by-id/wwn-0x6d0946607c3b8200313c505f24c88954";
   };
 
   # Kernel tuning — PCIe power saving, disable NMI watchdog
