@@ -32,5 +32,36 @@
         ExecStop = "${pkgs.docker}/bin/docker compose -p homelab down";
       };
     };
+
+    # The images use floating tags (latest, stable): without a pull they stay at the version
+    # of the first deployment. Weekly, early Monday: after the nightly backup (03:30), so a
+    # snapshot of the state always predates an update.
+    systemd.services.docker-compose-update = {
+      description = "Pull the Docker Compose images and recreate the updated containers";
+      after = [
+        "docker-compose.service"
+        "network-online.target"
+      ];
+      requires = [ "docker-compose.service" ];
+      wants = [ "network-online.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        WorkingDirectory = "/etc/docker-compose";
+      };
+      script = ''
+        ${pkgs.docker}/bin/docker compose -p homelab pull --quiet
+        ${pkgs.docker}/bin/docker compose -p homelab up -d --remove-orphans
+        # The replaced images, now untagged
+        ${pkgs.docker}/bin/docker image prune --force
+      '';
+    };
+
+    systemd.timers.docker-compose-update = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "Mon 05:00";
+        Persistent = true;
+      };
+    };
   };
 }
