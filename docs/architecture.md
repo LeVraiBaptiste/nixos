@@ -206,7 +206,7 @@ with the committed placeholders (`private/example/`) fails an assertion.
 
 ```
 /srv/
-  hass/config/          Home Assistant (git-tracked, pushed daily)
+  hass/config/          Home Assistant
   caddy/data/           internal CA, state
   authelia/data/        sessions, storage (users file comes from /run/secrets)
   jellyfin/config/
@@ -230,5 +230,5 @@ The directories are created by `systemd.tmpfiles` in `hosts/server/default.nix`.
 | Download stack inside gluetun | Kill switch by construction: no route out except the VPN |
 | HA Container over HA OS / Supervised | Supervised conflicts with NixOS; add-ons are just more containers |
 | sops-nix for secrets | Encrypted in the public repo, decrypted on the host with its SSH key, never in the store |
-| Separate repo for HA config | Different lifecycle; keeps auto-commits out of this repo |
+| Backups to remote with restic, append-only | Off-site and always on; remote only sees ciphertext, a compromised server cannot delete its past backups |
 | Nebula mesh, not a hub-and-spoke VPN | Direct tunnels between hosts (LAN at home), the public relay never sees cleartext, access by certificate group |

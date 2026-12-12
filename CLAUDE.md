@@ -37,7 +37,7 @@ Always rebuild through `scripts/rebuild.sh` (fish alias `rebuild`): it decrypts 
 - `.github/workflows/` - `ci.yml` (nixfmt/statix/deadnix, gitleaks, sops check, eval), `update.yml` (weekly flake.lock + orca-ide PRs), `vulnix.yml` (weekly CVE issue)
 - `models/` - Whisper model files (ggml-base, ggml-medium, ggml-large-v3-turbo)
 - `overlays/` - Nix overlays (claude-code)
-- `docs/` - Documentation (architecture, backups, nebula setup, secrets)
+- `docs/` - Documentation (architecture, backups, disaster recovery, nebula setup, secrets)
 - `vars.nix` - Shared non-secret values (LAN/Nebula IPs and groups, ports, public keys), committed
 - `nebula/` - Nebula CA and host certificates (public; keys stay on the hosts, CA key on the workstation)
 - `private/` - Personal values read at evaluation (domain, public IP, git identities, emails): `vars.yaml` sops-encrypted, `example/vars.json` placeholders (default flake input)

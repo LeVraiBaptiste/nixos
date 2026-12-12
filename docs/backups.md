@@ -57,6 +57,8 @@ sudo restic-srv snapshots                    # wrapper created by the NixOS modu
 
 ## Full server restore
 
+See also [disaster-recovery.md](disaster-recovery.md).
+
 1. Reinstall the server, update its age key (see [secrets.md](secrets.md)) and deploy.
 2. `sudo systemctl stop docker-compose`
 3. `sudo restic-srv restore latest --target /` (restores `/srv` in place)
