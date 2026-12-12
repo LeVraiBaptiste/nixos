@@ -1,4 +1,10 @@
 {
+  # Scraped by Prometheus (modules/nixos/monitoring.nix) on 127.0.0.1 (host network)
+  admin localhost:@caddy_admin_port@
+  # Requests, status codes, response times and sizes, labeled by site
+  metrics {
+    per_host
+  }
   servers {
     trusted_proxies static @edge_ip@
   }

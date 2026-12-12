@@ -6,6 +6,7 @@
 #   qbittorrent-exporter   transfer speeds, torrents by state
 #   ipmi_exporter          the iDRAC's sensors, including the power drawn at the wall
 #   smartctl_exporter      SMART health of each physical disk, behind the PERC included
+#   Caddy                  HTTP requests per site: rate, status codes, response times
 {
   config,
   lib,
@@ -39,6 +40,7 @@ let
     qbittorrent = "${pkgs.prometheus-qbittorrent-exporter.src}/grafana/dashboard.json";
     power = pkgs.writeText "power.json" (builtins.toJSON powerDashboard);
     disks = pkgs.writeText "disks.json" (builtins.toJSON disksDashboard);
+    http = pkgs.writeText "http.json" (builtins.toJSON httpDashboard);
   };
 
   # Physical disks read through SMART. The RAID 5 members sit behind the PERC H730,
@@ -462,6 +464,298 @@ let
     ];
   };
 
+  # HTTP traffic, as seen by the server's Caddy. Every request crosses one top-level
+  # "subroute" handler (the site block): filtering on it counts each request once
+  # (the handlers nested inside, forward_auth included, are instrumented too).
+  # A request is counted when it ends, with its whole duration: response times leave
+  # out the long-lived ones, WebSockets (101, open as long as the page) and ranged
+  # reads of media files (206, a video or audiobook streamed as it plays), and the ones
+  # the client gave up on (499, e.g. Jellyfin's pending segments when switching videos).
+  caddy = metric: filter: "${metric}{instance=\"server\",handler=\"subroute\"${filter}}";
+  # assistant.example.com → assistant
+  bySite = expr: "label_replace(${expr}, \"site\", \"$1\", \"host\", \"([^.]+)[.].*\")";
+  requests = filter: caddy "caddy_http_request_duration_seconds_count" filter;
+  latency =
+    q: window: by:
+    "histogram_quantile(${q}, sum by (le${by}) (rate(${caddy "caddy_http_request_duration_seconds_bucket" ",code!~\"101|206|499\""}[${window}])))";
+  httpDashboard = {
+    uid = "http";
+    title = "HTTP";
+    tags = [ "server" ];
+    time = {
+      from = "now-24h";
+      to = "now";
+    };
+    refresh = "1m";
+    schemaVersion = 39;
+    panels = [
+      # Totals over the selected range
+      (panel 1 "stat" "Requests per second"
+        {
+          x = 0;
+          y = 0;
+          w = 6;
+          h = 5;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = "sum(rate(${requests ""}[$__range]))";
+              instant = true;
+            }
+          ];
+          fieldConfig.defaults = {
+            unit = "reqps";
+            decimals = 2;
+          };
+        }
+      )
+      (panel 2 "stat" "Answered without a server error"
+        {
+          x = 6;
+          y = 0;
+          w = 6;
+          h = 5;
+        }
+        {
+          description = "Share of the requests not answered with a 5xx";
+          targets = [
+            {
+              refId = "A";
+              expr = "sum(increase(${requests ",code!~\"5..\""}[$__range])) / sum(increase(${requests ""}[$__range]))";
+              instant = true;
+            }
+          ];
+          fieldConfig.defaults = {
+            unit = "percentunit";
+            decimals = 2;
+            thresholds = {
+              mode = "absolute";
+              steps = [
+                {
+                  color = "red";
+                  value = null;
+                }
+                {
+                  color = "orange";
+                  value = 0.99;
+                }
+                {
+                  color = "green";
+                  value = 0.999;
+                }
+              ];
+            };
+          };
+        }
+      )
+      (panel 3 "stat" "Median response time"
+        {
+          x = 12;
+          y = 0;
+          w = 6;
+          h = 5;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = latency "0.5" "$__range" "";
+              instant = true;
+            }
+          ];
+          fieldConfig.defaults.unit = "s";
+        }
+      )
+      (panel 4 "stat" "95th percentile response time"
+        {
+          x = 18;
+          y = 0;
+          w = 6;
+          h = 5;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = latency "0.95" "$__range" "";
+              instant = true;
+            }
+          ];
+          fieldConfig.defaults.unit = "s";
+        }
+      )
+
+      # Caddy, per site
+      (panel 7 "timeseries" "Requests per second by site"
+        {
+          x = 0;
+          y = 5;
+          w = 12;
+          h = 9;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = bySite "sum by (host) (rate(${requests ""}[$__rate_interval]))";
+              legendFormat = "{{site}}";
+            }
+          ];
+          fieldConfig.defaults = {
+            unit = "reqps";
+            custom = {
+              fillOpacity = 20;
+              stacking.mode = "normal";
+            };
+          };
+        }
+      )
+      (panel 8 "timeseries" "Responses by status"
+        {
+          x = 12;
+          y = 5;
+          w = 12;
+          h = 9;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = "sum by (class) (label_replace(rate(${requests ""}[$__rate_interval]), \"class\", \"$1\", \"code\", \"([0-9]).*\"))";
+              legendFormat = "{{class}}xx";
+            }
+          ];
+          fieldConfig = {
+            defaults = {
+              unit = "reqps";
+              custom = {
+                fillOpacity = 20;
+                stacking.mode = "normal";
+              };
+            };
+            overrides =
+              lib.mapAttrsToList
+                (class: color: {
+                  matcher = {
+                    id = "byName";
+                    options = class;
+                  };
+                  properties = [
+                    {
+                      id = "color";
+                      value = {
+                        mode = "fixed";
+                        fixedColor = color;
+                      };
+                    }
+                  ];
+                })
+                {
+                  "1xx" = "purple";
+                  "2xx" = "green";
+                  "3xx" = "blue";
+                  "4xx" = "orange";
+                  "5xx" = "red";
+                };
+          };
+        }
+      )
+      (panel 9 "timeseries" "Median response time by site"
+        {
+          x = 0;
+          y = 14;
+          w = 12;
+          h = 9;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = bySite (latency "0.5" "$__rate_interval" ", host");
+              legendFormat = "{{site}}";
+            }
+          ];
+          fieldConfig.defaults = {
+            unit = "s";
+            custom.scaleDistribution = {
+              type = "log";
+              log = 10;
+            };
+          };
+        }
+      )
+      (panel 10 "timeseries" "95th percentile response time by site"
+        {
+          x = 12;
+          y = 14;
+          w = 12;
+          h = 9;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = bySite (latency "0.95" "$__rate_interval" ", host");
+              legendFormat = "{{site}}";
+            }
+          ];
+          fieldConfig.defaults = {
+            unit = "s";
+            custom.scaleDistribution = {
+              type = "log";
+              log = 10;
+            };
+          };
+        }
+      )
+      (panel 11 "timeseries" "Server errors (5xx) by site"
+        {
+          x = 0;
+          y = 23;
+          w = 12;
+          h = 8;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = bySite "sum by (host) (rate(${requests ",code=~\"5..\""}[$__rate_interval])) > 0";
+              legendFormat = "{{site}}";
+            }
+          ];
+          fieldConfig.defaults.unit = "reqps";
+        }
+      )
+      (panel 12 "timeseries" "Data sent by site"
+        {
+          x = 12;
+          y = 23;
+          w = 12;
+          h = 8;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = bySite "sum by (host) (rate(${caddy "caddy_http_response_size_bytes_sum" ""}[$__rate_interval]))";
+              legendFormat = "{{site}}";
+            }
+          ];
+          fieldConfig.defaults = {
+            unit = "Bps";
+            custom = {
+              fillOpacity = 20;
+              stacking.mode = "normal";
+            };
+          };
+        }
+      )
+
+    ];
+  };
+
   # Fixed instance label: dashboards show "server" rather than localhost:port
   scrape =
     job: port: extra:
@@ -509,6 +803,7 @@ in
       (scrape "qbittorrent" ports.qbittorrent { })
       # Reading the BMC takes a few seconds
       (scrape "ipmi" ports.ipmi { scrape_timeout = "25s"; })
+      (scrape "caddy" ports.caddy { })
       (scrape "smartctl" ports.smartctl {
         # bus_0_megaraid_2 → raid-2 (the disk's number on the PERC)
         metric_relabel_configs = [
