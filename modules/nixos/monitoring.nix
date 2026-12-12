@@ -634,6 +634,9 @@ in
       # qBittorrent >= 5.2 names its session cookie after the Web UI port (the
       # exporter defaults to the old "SID" and every request then gets a 403)
       QBITTORRENT_COOKIE_NAME = "QBT_SID_${toString vars.services.qbittorrent.port}";
+      # Tracker metrics cost one request per torrent (~550) every scrape: the scrape
+      # then overran its 10 s timeout (gaps in Grafana) and kept the Web API busy
+      ENABLE_TRACKER = "false";
       EXPORTER_HOST = "127.0.0.1";
       EXPORTER_PORT = toString ports.qbittorrent;
     };
