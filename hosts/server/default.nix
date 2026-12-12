@@ -21,6 +21,7 @@
     ../../modules/nixos/monitoring.nix
     ../../modules/nixos/torrent-mode-server.nix
     ../../modules/nixos/gluetun-watchdog.nix
+    ../../modules/nixos/backup-client.nix
   ];
 
   # Legacy BIOS boot with GRUB (not UEFI)
@@ -61,28 +62,6 @@
       ExecStop = "${pkgs.ipmitool}/bin/ipmitool raw 0x30 0x30 0x01 0x01";
       Restart = "on-failure";
       RestartSec = 10;
-    };
-  };
-
-  # Home Assistant config backup — auto-commit + push to GitHub daily
-  systemd.services.ha-config-backup = {
-    description = "Backup Home Assistant config to GitHub";
-    path = [
-      pkgs.git
-      pkgs.openssh
-    ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.bash}/bin/bash ${../../scripts/ha-config-backup.sh}";
-    };
-  };
-
-  systemd.timers.ha-config-backup = {
-    description = "Daily Home Assistant config backup";
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnCalendar = "daily";
-      Persistent = true;
     };
   };
 

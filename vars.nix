@@ -41,6 +41,13 @@
     remoteHostKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPc84sS3+X2y37sWX7zQAJY9q1YJnvR2v0E03DXhkg10";
   };
 
+  # Server backups to remote with restic (modules/nixos/backup-*.nix, docs/backups.md)
+  backup = {
+    port = 8000;
+    # The desktop's key to prune them over SFTP (~/.ssh/restic-prune, no passphrase)
+    pruneKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFhXQAaU6ogJ5U8s4XImaEqpNzF+3JDxTJvZREKDmC4B restic-prune@desktop";
+  };
+
   services = {
     homeassistant.port = 8123;
     # Thread border router (REST API used by Home Assistant, web UI) and Matter controller,

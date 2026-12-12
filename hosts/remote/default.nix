@@ -15,6 +15,7 @@
     ../../modules/nixos/ssh.nix
     ../../modules/nixos/edge.nix
     ../../modules/nixos/nebula.nix
+    ../../modules/nixos/backup-repo.nix
   ];
 
   # GRUB UEFI boot (OVH firmware doesn't reliably find systemd-boot)

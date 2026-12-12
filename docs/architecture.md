@@ -170,10 +170,9 @@ changes. See [secrets.md](secrets.md).
   one network interface, so their traffic is reported together.
 - `ipmi-fan-control`: adjusts the T330's fans to the CPU temperature through IPMI, and
   hands control back to the firmware when stopped.
-- `ha-config-backup` (daily timer): commits `/srv/hass/config` and pushes it to a separate
-  private `ha-config` repo with a deploy key in `/root/.ssh/ha-deploy-key`. The repo,
-  its `.gitignore` (database, `.storage/`, `secrets.yaml`) and the key are bootstrapped
-  by hand once.
+- Backups (`modules/nixos/backup-client.nix`): every night at 03:30, restic pushes `/srv`
+  (without the media) to an append-only repository on remote, over Nebula. See
+  [backups.md](backups.md).
 
 ### Uplinks
 

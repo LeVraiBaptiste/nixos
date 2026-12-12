@@ -31,13 +31,13 @@ Always rebuild through `scripts/rebuild.sh` (fish alias `rebuild`): it decrypts 
     - `nvim/` - Neovim configuration (NvChad-based)
     - `ghostty.conf`, `kitty.conf`, `lazygit.yml`, `tmux.conf` - Terminal/tool configs
     - `server/` - Server docker-compose and Caddyfile
-- `scripts/` - Shell/Python scripts (dictation, whisper speech-to-text, HA config backup, IPMI fan control)
+- `scripts/` - Shell/Python scripts (dictation, whisper speech-to-text, IPMI fan control)
     - `ci/` - Helpers for the GitHub workflows (`eval-host.sh` evaluates a host with the placeholder values, `runtime-drvs.py` estimates its runtime closure for vulnix)
     - `check-private-leaks.sh` - pre-commit hook (`.githooks/`), refuses staged values from `private/vars.yaml`
 - `.github/workflows/` - `ci.yml` (nixfmt/statix/deadnix, gitleaks, sops check, eval), `update.yml` (weekly flake.lock + orca-ide PRs), `vulnix.yml` (weekly CVE issue)
 - `models/` - Whisper model files (ggml-base, ggml-medium, ggml-large-v3-turbo)
 - `overlays/` - Nix overlays (claude-code)
-- `docs/` - Documentation (architecture, nebula setup, secrets)
+- `docs/` - Documentation (architecture, backups, nebula setup, secrets)
 - `vars.nix` - Shared non-secret values (LAN/Nebula IPs and groups, ports, public keys), committed
 - `nebula/` - Nebula CA and host certificates (public; keys stay on the hosts, CA key on the workstation)
 - `private/` - Personal values read at evaluation (domain, public IP, git identities, emails): `vars.yaml` sops-encrypted, `example/vars.json` placeholders (default flake input)

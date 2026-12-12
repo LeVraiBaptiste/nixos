@@ -90,6 +90,7 @@
     ../../modules/nixos/nvidia.nix
     ../../modules/nixos/ssh.nix
     ../../modules/nixos/docker.nix
+    ../../modules/nixos/backup-prune.nix
 
     # Apps
     ../../modules/nixos/dictation.nix
