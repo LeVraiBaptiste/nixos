@@ -8,6 +8,42 @@ services:
       TZ: @timezone@
     restart: unless-stopped
 
+  # Thread border router on the Sonoff ZBDongle-E (OpenThread RCP firmware).
+  # Home Assistant talks to it through the REST API (OTBR integration: http://127.0.0.1:@otbr_rest_port@).
+  # Privileged: it creates wpan0 and the host's ip6tables/ipset rules, and writes sysctls.
+  otbr:
+    image: openthread/border-router:latest
+    network_mode: host
+    privileged: true
+    devices:
+      - @otbr_rcp_device@:/dev/ttyRCP
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - /srv/otbr:/data
+    environment:
+      OT_RCP_DEVICE: "spinel+hdlc+uart:///dev/ttyRCP?uart-baudrate=460800"
+      OT_INFRA_IF: @otbr_infra_if@
+      OT_THREAD_IF: wpan0
+      OT_LOG_LEVEL: 5
+      OT_REST_LISTEN_ADDR: 127.0.0.1
+      OT_REST_LISTEN_PORT: @otbr_rest_port@
+      OT_WEB_LISTEN_ADDR: 127.0.0.1
+      OT_WEB_LISTEN_PORT: @otbr_web_port@
+    restart: unless-stopped
+
+  # Matter controller (Matter integration: ws://127.0.0.1:@matter_port@/ws).
+  # Successor of python-matter-server; reaches the Thread devices through wpan0.
+  matter-server:
+    image: ghcr.io/matter-js/matterjs-server:stable
+    network_mode: host
+    volumes:
+      - /srv/matter:/data
+    environment:
+      STORAGE_PATH: /data
+      LISTEN_ADDRESS: 127.0.0.1
+      PORT: @matter_port@
+    restart: unless-stopped
+
   caddy:
     image: caddy:2
     network_mode: host

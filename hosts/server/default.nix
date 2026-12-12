@@ -36,6 +36,9 @@
   # Kernel tuning — PCIe power saving, disable NMI watchdog
   boot.kernelParams = [ "pcie_aspm.policy=powersave" ];
   boot.kernel.sysctl = {
+    # The Thread border router (otbr in docker-compose.yml) routes between wpan0 and the LAN.
+    # NetworkManager handles router advertisements itself, so SLAAC keeps working.
+    "net.ipv6.conf.all.forwarding" = 1;
     "kernel.nmi_watchdog" = 0;
     "vm.dirty_writeback_centisecs" = 1500;
   };
@@ -124,6 +127,8 @@
     "d /srv/filebrowser/database 0755 1000 1000 -"
     "d /srv/filebrowser/config 0755 1000 1000 -"
     "d /srv/authelia/data 0755 root root -"
+    # matterjs-server runs as node (1000)
+    "d /srv/matter 0755 1000 1000 -"
     # Media directories
     "d /srv/media/downloads 0755 1000 1000 -"
     "d /srv/media/tv 0755 1000 1000 -"
@@ -186,6 +191,15 @@
     "docker-compose.yml" = pkgs.replaceVars ../../config/server/docker-compose.yml {
       inherit (vars) timezone;
       filebrowser_port = toString vars.services.filebrowser.port;
+      # Thread / Matter
+      # By id: ttyUSBn numbering is not stable across replugs
+      otbr_rcp_device = "/dev/serial/by-id/usb-Itead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_V2_0a6a568b8311f011a1023007773d9da9-if00-port0";
+      # Powerline rather than Wi-Fi (modules/nixos/server-network.nix): always up, and its
+      # name does not depend on a USB port
+      otbr_infra_if = "eno2";
+      otbr_rest_port = toString vars.services.otbr.restPort;
+      otbr_web_port = toString vars.services.otbr.webPort;
+      matter_port = toString vars.services.matter.port;
       # Arr stack
       qbittorrent_port = toString vars.services.qbittorrent.port;
       gluetun_vpn_service_provider = vars.gluetun.vpnServiceProvider;
@@ -292,9 +306,13 @@
       80
       443
     ];
+    # mDNS: the border router and the Matter devices are discovered over it
+    allowedUDPPorts = [ 5353 ];
     trustedInterfaces = [
       "docker0"
       "br-+"
+      # Thread mesh: Matter devices send their subscription reports back unsolicited
+      "wpan0"
     ];
   };
 

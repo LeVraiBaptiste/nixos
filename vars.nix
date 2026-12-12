@@ -43,6 +43,11 @@
 
   services = {
     homeassistant.port = 8123;
+    # Thread border router (REST API used by Home Assistant, web UI) and Matter controller,
+    # all on 127.0.0.1
+    otbr.restPort = 8081;
+    otbr.webPort = 8082; # not its default 8080, taken by qBittorrent
+    matter.port = 5580;
     jellyfin.port = 8096;
     filebrowser.port = 8090;
     authelia.port = 9091;
