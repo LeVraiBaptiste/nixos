@@ -562,6 +562,9 @@ in
   # up in /proc/devices and mknods it, which the sandboxed exporter cannot do (and the
   # node would be root-only). Create it at start, as root, readable by the exporter's
   # group; the ioctl itself also needs CAP_SYS_ADMIN, which the module grants.
+  # The "+" only lifts the sandbox namespaces: the device cgroup still applies to the
+  # whole unit, hence "m" (mknod) next to "rw". Harmless for the exporter itself, which
+  # has no CAP_MKNOD.
   systemd.services.prometheus-smartctl-exporter.serviceConfig = {
     ExecStartPre = [
       "+${pkgs.writeShellScript "megaraid-ioctl-node" ''
@@ -574,7 +577,7 @@ in
         ${pkgs.coreutils}/bin/chmod 0660 "$node"
       ''}"
     ];
-    DeviceAllow = lib.mkOverride 50 [ "char-megaraid_sas_ioctl rw" ];
+    DeviceAllow = lib.mkOverride 50 [ "char-megaraid_sas_ioctl rwm" ];
     # smartctl reads /proc/devices to find the PERC's node
     ProcSubset = lib.mkForce "all";
   };
