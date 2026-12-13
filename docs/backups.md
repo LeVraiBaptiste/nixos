@@ -1,15 +1,18 @@
 # Backups
 
-The server's state is backed up every night to remote with [restic](https://restic.net).
+The server's state is backed up every night with [restic](https://restic.net), twice:
+off-site to remote, and locally to the server's RAID 5.
 
 ```
 server ──(Nebula, REST, append-only)──▶ remote:/var/lib/restic/server ◀──(Nebula, SFTP)── desktop
  nightly backup 03:30                    encrypted repository          weekly prune + check
+
+server (SSD) ──▶ server:/mnt/raid/backups/server     nightly backup 03:00, pruned by the server
 ```
 
 | Module | Host | Role |
 |---|---|---|
-| `modules/nixos/backup-client.nix` | server | `restic-backups-srv`: stops the containers, snapshots `/srv`, restarts them |
+| `modules/nixos/backup-client.nix` | server | `restic-backups-srv` (remote) and `restic-backups-local` (RAID): stop the containers, snapshot `/srv`, restart them |
 | `modules/nixos/backup-repo.nix` | remote | `restic-rest-server` on the Nebula address, append-only |
 | `modules/nixos/backup-prune.nix` | desktop | `restic-prune-server`: retention and integrity check, and the `restic-server` wrapper |
 
@@ -18,9 +21,17 @@ server ──(Nebula, REST, append-only)──▶ remote:/var/lib/restic/server 
 `/srv` without what can be fetched again: the media, Jellyfin's artwork (`metadata/`), the
 arr apps' `MediaCover/`, logs. The system itself is this repository.
 
-The containers holding SQLite databases are stopped for the snapshot (about a minute a
-night), except caddy, gluetun and flaresolverr. Only the ones that were running are
-restarted, even when the backup fails.
+The containers holding SQLite databases are stopped for each snapshot (about a minute,
+twice a night), except caddy, gluetun and flaresolverr. Only the ones that were running
+are restarted, even when the backup fails.
+
+The local copy also holds the server's identity: its SSH host keys (the ed25519 one is
+also its age key, which decrypts `secrets/server.yaml`), its Nebula key and its
+`machine-id`. They stay out of remote. With them, a new SSD takes the server's place
+without touching `.sops.yaml` or the Nebula certificates.
+
+The local copy protects against the loss of the SSD (the OS and `/srv`), not of the
+machine: the RAID sits in the same case. Remote covers that.
 
 ## Trust
 
@@ -33,6 +44,24 @@ restarted, even when the backup fails.
   personal age key.
 
 Retention: 7 daily, 4 weekly, 6 monthly snapshots. Each prune also reads back 10% of the data.
+The local repository has the same retention, applied by the server after each backup
+(nothing to protect it from the server: it is on the same machine). Readable by root
+only, encrypted with the same password.
+
+## Monitoring
+
+Each successful run writes its time to
+`/var/lib/prometheus-node-exporter-textfile/restic-<name>.prom`, read by node_exporter
+(`restic_backup_last_success_timestamp_seconds{backup="srv"|"local"}`). Grafana shows it
+in the **Backups** dashboard and emails `vars.authelia.users.bat.email`, through the
+Gmail account Authelia sends from, when:
+
+- **Backup late**: no success for more than 26 hours (a missed night, a failure, a timer
+  that no longer runs). A backup that never succeeded counts as late.
+- **Backup failed**: a `restic-backups-*` unit is in the failed state.
+
+Reminders every 12 hours while it lasts. To check the mail path: Grafana > Alerting >
+Contact points > email > Test.
 
 ## Common tasks
 
@@ -53,6 +82,8 @@ On the server:
 sudo systemctl start restic-backups-srv      # back up now
 journalctl -u restic-backups-srv             # last runs
 sudo restic-srv snapshots                    # wrapper created by the NixOS module
+sudo systemctl start restic-backups-local    # local copy now
+sudo restic-local snapshots
 ```
 
 ## Full server restore

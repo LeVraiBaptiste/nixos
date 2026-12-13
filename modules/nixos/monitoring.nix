@@ -7,6 +7,9 @@
 #   ipmi_exporter          the iDRAC's sensors, including the power drawn at the wall
 #   smartctl_exporter      SMART health of each physical disk, behind the PERC included
 #   Caddy                  HTTP requests per site: rate, status codes, response times
+#   textfile (node)        time of the last successful restic backup (backup-client.nix)
+# Grafana alerts by email (the Gmail account Authelia sends from) when a backup is late
+# or failed.
 {
   config,
   lib,
@@ -41,6 +44,7 @@ let
     power = pkgs.writeText "power.json" (builtins.toJSON powerDashboard);
     disks = pkgs.writeText "disks.json" (builtins.toJSON disksDashboard);
     http = pkgs.writeText "http.json" (builtins.toJSON httpDashboard);
+    backups = pkgs.writeText "backups.json" (builtins.toJSON backupsDashboard);
   };
 
   # Physical disks read through SMART. The RAID 5 members sit behind the PERC H730,
@@ -759,6 +763,156 @@ let
     ];
   };
 
+  # Restic backups (modules/nixos/backup-client.nix): hours since the last success of
+  # each one. A backup that never succeeded (no metric yet, e.g. a new repository)
+  # counts as a million hours, so it alerts rather than disappearing.
+  backupNames = [
+    "srv"
+    "local"
+  ];
+  backupAge = lib.concatStringsSep " or " (
+    [
+      "max by (backup) ((time() - restic_backup_last_success_timestamp_seconds{instance=\"server\"}) / 3600)"
+    ]
+    ++ map (
+      b: "absent(restic_backup_last_success_timestamp_seconds{instance=\"server\",backup=\"${b}\"}) * 1e6"
+    ) backupNames
+  );
+  # Nightly, so more than a day and a bit means at least one run missed
+  backupMaxAgeHours = 26;
+  backupFailed = "node_systemd_unit_state{instance=\"server\",name=~\"restic-backups-.+[.]service\",state=\"failed\"}";
+
+  backupsDashboard = {
+    uid = "backups";
+    title = "Backups";
+    tags = [ "server" ];
+    time = {
+      from = "now-30d";
+      to = "now";
+    };
+    refresh = "5m";
+    schemaVersion = 39;
+    panels = [
+      (panel 1 "stat" "Since the last successful backup"
+        {
+          x = 0;
+          y = 0;
+          w = 12;
+          h = 6;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = backupAge;
+              legendFormat = "{{backup}}";
+              instant = true;
+              range = false;
+            }
+          ];
+          fieldConfig.defaults = {
+            unit = "h";
+            decimals = 1;
+            thresholds = {
+              mode = "absolute";
+              steps = [
+                {
+                  color = "green";
+                  value = null;
+                }
+                {
+                  color = "red";
+                  value = backupMaxAgeHours;
+                }
+              ];
+            };
+          };
+          options = {
+            reduceOptions.calcs = [ "lastNotNull" ];
+            textMode = "value_and_name";
+            colorMode = "background";
+            graphMode = "none";
+          };
+        }
+      )
+      (panel 2 "timeseries" "Last run failed (1 = failed)"
+        {
+          x = 12;
+          y = 0;
+          w = 12;
+          h = 6;
+        }
+        {
+          targets = [
+            {
+              refId = "A";
+              expr = backupFailed;
+              legendFormat = "{{name}}";
+            }
+          ];
+          fieldConfig.defaults = {
+            min = 0;
+            max = 1;
+            decimals = 0;
+            custom.lineInterpolation = "stepAfter";
+          };
+        }
+      )
+    ];
+  };
+
+  # A Grafana alert rule on one instant PromQL query, firing for each series above
+  # the threshold
+  alertRule =
+    {
+      uid,
+      title,
+      expr,
+      threshold,
+      noData,
+      summary,
+    }:
+    {
+      inherit uid title;
+      condition = "B";
+      data = [
+        {
+          refId = "A";
+          relativeTimeRange = {
+            from = 600;
+            to = 0;
+          };
+          datasourceUid = "prometheus";
+          model = {
+            refId = "A";
+            inherit expr;
+            instant = true;
+          };
+        }
+        {
+          refId = "B";
+          datasourceUid = "__expr__";
+          model = {
+            refId = "B";
+            type = "threshold";
+            expression = "A";
+            conditions = [
+              {
+                evaluator = {
+                  type = "gt";
+                  params = [ threshold ];
+                };
+              }
+            ];
+          };
+        }
+      ];
+      noDataState = noData;
+      execErrState = "Error";
+      for = "15m";
+      annotations.summary = summary;
+    };
+
   # Fixed instance label: dashboards show "server" rather than localhost:port
   scrape =
     job: port: extra:
@@ -831,6 +985,8 @@ in
       listenAddress = "127.0.0.1";
       port = ports.node;
       enabledCollectors = [ "systemd" ];
+      # Written by the backup units (modules/nixos/backup-client.nix)
+      extraFlags = [ "--collector.textfile.directory=/var/lib/prometheus-node-exporter-textfile" ];
     };
 
     # Local BMC through /dev/ipmi0 (FreeIPMI): sensors (temperatures, fans, PSUs) and
@@ -931,6 +1087,12 @@ in
   # qBittorrent's Web UI is published by gluetun on localhost. The password stays in
   # sops, handed to the unit as a credential.
   sops.secrets."qbittorrent/password" = { };
+  # Authelia's SMTP password, a second copy readable by Grafana
+  sops.secrets."grafana/smtp_password" = {
+    key = "authelia/smtp_password";
+    owner = "grafana";
+    restartUnits = [ "grafana.service" ];
+  };
   systemd.services.prometheus-qbittorrent-exporter = {
     description = "Prometheus exporter for qBittorrent";
     wantedBy = [ "multi-user.target" ];
@@ -1006,6 +1168,16 @@ in
       # Open on the server overview rather than the welcome page
       dashboards.default_home_dashboard_path = "${dashboardsDir}/node-exporter-full.json";
 
+      # Alerts, through the Gmail account Authelia sends from (implicit TLS on 465)
+      smtp = {
+        enabled = true;
+        host = "smtp.gmail.com:465";
+        user = vars.smtp.username;
+        password = "$__file{${config.sops.secrets."grafana/smtp_password".path}}";
+        from_address = vars.smtp.username;
+        from_name = "Grafana (server)";
+      };
+
       analytics = {
         reporting_enabled = false;
         check_for_updates = false;
@@ -1027,6 +1199,68 @@ in
             jsonData.timeInterval = "30s";
           }
         ];
+      };
+      alerting = {
+        contactPoints.settings = {
+          apiVersion = 1;
+          contactPoints = [
+            {
+              orgId = 1;
+              name = "email";
+              receivers = [
+                {
+                  uid = "email";
+                  type = "email";
+                  settings.addresses = vars.authelia.users.bat.email;
+                }
+              ];
+            }
+          ];
+        };
+        # Every alert to that address; reminded twice a day while it lasts
+        policies.settings = {
+          apiVersion = 1;
+          policies = [
+            {
+              orgId = 1;
+              receiver = "email";
+              group_by = [
+                "grafana_folder"
+                "alertname"
+              ];
+              repeat_interval = "12h";
+            }
+          ];
+        };
+        rules.settings = {
+          apiVersion = 1;
+          groups = [
+            {
+              orgId = 1;
+              name = "backups";
+              folder = "Server";
+              interval = "5m";
+              rules = [
+                (alertRule {
+                  uid = "backup-late";
+                  title = "Backup late";
+                  expr = backupAge;
+                  threshold = backupMaxAgeHours;
+                  noData = "Alerting";
+                  summary = "No successful {{ $labels.backup }} backup for {{ humanize $values.A.Value }} h (restic-backups-{{ $labels.backup }}.service)";
+                })
+                (alertRule {
+                  uid = "backup-failed";
+                  title = "Backup failed";
+                  expr = backupFailed;
+                  threshold = 0;
+                  noData = "OK";
+                  summary = "{{ $labels.name }} failed: journalctl -u {{ $labels.name }}";
+                })
+              ];
+            }
+          ];
+        };
       };
       dashboards.settings = {
         apiVersion = 1;

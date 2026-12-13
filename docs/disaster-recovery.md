@@ -63,6 +63,35 @@ leaked only if its passphrase could be too (then: new CA, re-enroll every host).
 
 Everything at home stops (Home Assistant, Thread, media, Authelia) until the restore.
 
+### SSD lost, RAID intact
+
+The OS, `/nix/store`, Docker and `/srv` are on the SSD (Kingston A400, motherboard SATA);
+the media and the local backup are on the RAID 5. The server's keys are in the local
+backup, so nothing changes in the repository.
+
+1. Put in a new SSD and install NixOS on it (from the installer: GPT with a 1 MiB BIOS
+   boot partition, ext4 for `/`), with SSH access for `bat`.
+2. In `hosts/server/hardware-configuration.nix`, the UUID of the new `/`; in
+   `hosts/server/default.nix`, the new SSD's `/dev/disk/by-id/` path for GRUB, the write
+   cache rule and `smartDevices` (`modules/nixos/monitoring.nix`).
+3. Restore the keys before deploying, so sops can decrypt the secrets:
+   ```sh
+   sudo mkdir -p /mnt/raid && sudo mount /dev/disk/by-uuid/975502a9-0f78-4e7c-93c5-cbda62706a69 /mnt/raid
+   sudo nix-shell -p restic --run 'restic -r /mnt/raid/backups/server restore latest --target / --include /etc/ssh --include /etc/nebula --include /etc/machine-id'
+   sudo systemctl restart sshd
+   ```
+   (restic asks for the password: `restic/password` in `secrets/server.yaml`, read it on
+   the desktop with `sops -d`.) Then `ssh-keygen -R 10.20.0.3` on the workstations is
+   not needed: the host key is the old one.
+4. `rebuild server`, then restore `/srv`:
+   ```sh
+   ssh -t server 'sudo systemctl stop docker-compose && sudo restic-local restore latest --target / --include /srv && sudo systemctl start docker-compose'
+   ```
+   At most a day of state is lost (local backup at 03:00).
+5. BIOS: hard-disk sequence with the SSD first.
+
+### Machine lost
+
 1. Install NixOS on the new machine (or disk), with `hosts/server/hardware-configuration.nix`
    regenerated if the hardware changed, and SSH access for `bat`.
 2. Its SSH host key is new, so is its age key (`ssh-keyscan -t ed25519 <ip> | ssh-to-age`):
