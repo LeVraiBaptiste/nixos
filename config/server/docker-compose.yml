@@ -283,6 +283,11 @@ services:
       TZ: @timezone@
       AUTOBRR__HOST: "127.0.0.1"
       AUTOBRR__PORT: "@autobrr_port@"
+      # Logs in /config so they survive restarts (c411-check.sh writes its
+      # decisions next to them, in logs/c411-check.log)
+      AUTOBRR__LOG_PATH: "/config/logs/autobrr.log"
+      AUTOBRR__LOG_MAX_SIZE: "50"
+      AUTOBRR__LOG_MAX_BACKUPS: "3"
     volumes:
       - /srv/autobrr:/config
       - @c411_check@:/scripts/c411-check.sh:ro

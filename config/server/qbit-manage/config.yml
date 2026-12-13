@@ -112,8 +112,9 @@ share_limits:
   # autobrr's ratio seeding on C411 (100 GB budget, see c411-check.sh). A
   # torrent goes once it has seeded the 72 h C411 requires, has sent nothing
   # for a day (min_last_active gates every limit), and has paid its way back
-  # (ratio 1), or after 14 days for the duds that never will, so they can't
-  # hold the budget forever. Its files skip the 7 days in the recycle bin
+  # (ratio 1), or after 4 days for the duds that never will, so they free the
+  # budget for new grabs (measured in Dec 2026: the upload comes in the first
+  # 6-24 h and stops after 48 h, no grab got near ratio 1). Its files skip the 7 days in the recycle bin
   # (purged by autobrr-recycle-purge on the host).
   autobrr:
     priority: 3
@@ -122,7 +123,7 @@ share_limits:
     min_seeding_time: 72h
     min_last_active: 24h
     max_ratio: 1
-    max_seeding_time: 14d
+    max_seeding_time: 4d
     cleanup: true
     share_limit_action: Default
   # Torrents matching no group keep their limits untouched

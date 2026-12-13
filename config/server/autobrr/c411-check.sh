@@ -24,7 +24,13 @@ CATEGORY="${C411_CATEGORY:-autobrr}"
 MIN_LEECHERS="${C411_MIN_LEECHERS:-20}"
 MAX_SEEDERS="${C411_MAX_SEEDERS:-150}"
 
-log() { echo "c411-check: $NAME: $*" >&2; }
+# Every decision also goes to a file in /config, to measure which rule keeps
+# candidates out (autobrr doesn't keep rejected releases)
+LOG_FILE="${C411_LOG_FILE:-/config/logs/c411-check.log}"
+log() {
+  echo "c411-check: $NAME: $*" >&2
+  { mkdir -p "$(dirname "$LOG_FILE")" && echo "$(date -Is) $NAME: $*" >>"$LOG_FILE"; } 2>/dev/null || true
+}
 
 # --- Disk budget ----------------------------------------------------------
 JAR=$(mktemp)
