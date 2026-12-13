@@ -44,14 +44,17 @@ let
   };
 
   # Physical disks read through SMART. The RAID 5 members sit behind the PERC H730,
-  # which only exposes the virtual disk (/dev/sda): smartctl reaches them through the
-  # controller (`-d megaraid,N` on SCSI host 0). Their labels become raid-N below.
-  smartDevices = map (n: "/dev/bus/0;megaraid,${toString n}") [
-    0
-    1
-    2
-    3
-  ];
+  # which only exposes the virtual disk: smartctl reaches them through the controller
+  # (`-d megaraid,N` on SCSI host 0). Their labels become raid-N below. The system SSD
+  # is on the motherboard SATA, read directly (label ssd).
+  smartDevices =
+    map (n: "/dev/bus/0;megaraid,${toString n}") [
+      0
+      1
+      2
+      3
+    ]
+    ++ [ "/dev/disk/by-id/ata-KINGSTON_SA400S37480G_50026B7380CA06D1" ];
 
   dashboardsDir = pkgs.runCommand "grafana-dashboards" { nativeBuildInputs = [ pkgs.jq ]; } ''
     mkdir $out
@@ -813,6 +816,12 @@ in
             target_label = "device";
             replacement = "raid-$1";
           }
+          {
+            source_labels = [ "device" ];
+            regex = "ata-.*";
+            target_label = "device";
+            replacement = "ssd";
+          }
         ];
       })
     ];
@@ -872,7 +881,11 @@ in
         ${pkgs.coreutils}/bin/chmod 0660 "$node"
       ''}"
     ];
-    DeviceAllow = lib.mkOverride 50 [ "char-megaraid_sas_ioctl rwm" ];
+    DeviceAllow = lib.mkOverride 50 [
+      "char-megaraid_sas_ioctl rwm"
+      # The SSD, a plain SATA disk (the module's default, replaced above)
+      "block-sd rw"
+    ];
     # smartctl reads /proc/devices to find the PERC's node
     ProcSubset = lib.mkForce "all";
   };

@@ -29,10 +29,31 @@
   boot.loader.efi.canTouchEfiVariables = false;
   boot.loader.grub = {
     enable = true;
-    # The PERC RAID 5 virtual disk, by its WWN: /dev/sdX letters can shift
-    # once other disks (Non-RAID HDDs, SSD) sit on the controller
-    device = "/dev/disk/by-id/wwn-0x6d0946607c3b8200313c505f24c88954";
+    # The SSD, by its serial: /dev/sdX letters shift with the disks present. The BIOS
+    # hard-disk sequence must list it first; the RAID's own GRUB (the former system,
+    # on the PERC virtual disk) stays as a fallback.
+    device = "/dev/disk/by-id/ata-KINGSTON_SA400S37480G_50026B7380CA06D1";
   };
+
+  # The SSD came with its write cache off: SQLite commits (write + fsync) run at about
+  # half speed without it (508 vs 956 IOPS measured on the raw drive). Safe: on fsync
+  # the kernel sends a FLUSH. Set through the SCSI layer rather than hdparm, so the
+  # kernel knows too.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL}=="KINGSTON_SA400S37480G_50026B7380CA06D1", RUN+="${pkgs.writeShellScript "ssd-write-cache" ''
+      for f in /sys/block/"$1"/device/scsi_disk/*/cache_type; do
+        echo "write back" > "$f"
+      done
+    ''} %k"
+  '';
+
+  # Weekly TRIM of the SSD (filesystems on devices without discard are skipped)
+  services.fstrim.enable = true;
+
+  # Docker restarts the containers itself when it starts, before docker-compose.service:
+  # without the RAID mounted they would download and seed into an empty /srv/media,
+  # on the SSD
+  systemd.services.docker.unitConfig.RequiresMountsFor = [ "/srv/media" ];
 
   # Kernel tuning — PCIe power saving, disable NMI watchdog
   boot.kernelParams = [ "pcie_aspm.policy=powersave" ];

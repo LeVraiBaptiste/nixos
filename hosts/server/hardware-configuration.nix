@@ -27,14 +27,29 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
+  # OS, /nix/store, /var/lib/docker and /srv (the apps' state): the Kingston A400 SSD,
+  # on the motherboard SATA (not behind the PERC). UUID chosen at mkfs time by
+  # scripts/migrate-ssd.sh.
   fileSystems."/" = {
+    device = "/dev/disk/by-uuid/60b3ed0f-b8ab-4f6a-a703-f04a30ae2e28";
+    fsType = "ext4";
+    options = [ "noatime" ];
+  };
+
+  # The PERC RAID 5 virtual disk, the root filesystem until the SSD: the former system
+  # still sits on it, next to the media. Only its srv/media is used, bind-mounted below.
+  fileSystems."/mnt/raid" = {
     device = "/dev/disk/by-uuid/975502a9-0f78-4e7c-93c5-cbda62706a69";
     fsType = "ext4";
   };
 
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/b0467d6c-ed92-4d59-9754-9194432f0da9";
-    fsType = "ext4";
+  # Media, downloads and seeding stay on the RAID: big sequential writes, where the
+  # DRAM-less SSD is slower than the array (130-270 MiB/s against 430, measured)
+  fileSystems."/srv/media" = {
+    device = "/mnt/raid/srv/media";
+    fsType = "none";
+    options = [ "bind" ];
+    depends = [ "/mnt/raid" ];
   };
 
   swapDevices = [
