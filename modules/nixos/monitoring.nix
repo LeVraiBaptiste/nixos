@@ -4,12 +4,15 @@
 #   cAdvisor               each Docker container (CPU, RAM, network, disk I/O)
 #   dockerd                the engine itself (containers by state, actions)
 #   qbittorrent-exporter   transfer speeds, torrents by state
-#   ipmi_exporter          the iDRAC's sensors, including the power drawn at the wall
+#   ipmi_exporter          the iDRAC's sensors, including the power drawn at the wall,
+#                          and the size of its event log (SEL)
 #   smartctl_exporter      SMART health of each physical disk, behind the PERC included
 #   Caddy                  HTTP requests per site: rate, status codes, response times
 #   textfile (node)        time of the last successful restic backup (backup-client.nix)
+#   Loki                   its own metrics (the logs themselves: modules/nixos/logging.nix)
 # Grafana alerts by email (the Gmail account Authelia sends from) when a backup is late
-# or failed.
+# or failed, and on system trouble: a failed unit, a container restarting in a loop, a
+# full disk, a disk or sensor in trouble, an iDRAC event, an OOM kill, kernel errors.
 {
   config,
   lib,
@@ -872,8 +875,9 @@ let
     ];
   };
 
-  # A Grafana alert rule on one instant PromQL query, firing for each series above
-  # the threshold
+  # A Grafana alert rule on one instant query (PromQL, or LogQL with datasource =
+  # "loki"), firing for each series above the threshold once it has lasted `for`.
+  # Events (an OOM kill, a new log line) count over a window and fire at once.
   alertRule =
     {
       uid,
@@ -882,6 +886,8 @@ let
       threshold,
       noData,
       summary,
+      datasource ? "prometheus",
+      for ? "15m",
     }:
     {
       inherit uid title;
@@ -893,12 +899,12 @@ let
             from = 600;
             to = 0;
           };
-          datasourceUid = "prometheus";
+          datasourceUid = datasource;
           model = {
             refId = "A";
             inherit expr;
-            instant = true;
-          };
+          }
+          // (if datasource == "loki" then { queryType = "instant"; } else { instant = true; });
         }
         {
           refId = "B";
@@ -920,7 +926,7 @@ let
       ];
       noDataState = noData;
       execErrState = "Error";
-      for = "15m";
+      inherit for;
       annotations.summary = summary;
     };
 
@@ -972,6 +978,7 @@ in
       # Reading the BMC takes a few seconds
       (scrape "ipmi" ports.ipmi { scrape_timeout = "25s"; })
       (scrape "caddy" ports.caddy { })
+      (scrape "loki" ports.loki { })
       (scrape "smartctl" ports.smartctl {
         # bus_0_megaraid_2 → raid-2 (the disk's number on the PERC)
         metric_relabel_configs = [
@@ -1013,6 +1020,8 @@ in
           collectors = [
             "ipmi"
             "dcmi"
+            # Number of entries in the event log, for the alert on new ones
+            "sel"
           ];
         };
       };
@@ -1272,6 +1281,109 @@ in
                   threshold = 0;
                   noData = "OK";
                   summary = "{{ $labels.name }} failed: journalctl -u {{ $labels.name }}";
+                })
+              ];
+            }
+            {
+              orgId = 1;
+              name = "system";
+              folder = "Server";
+              interval = "1m";
+              rules = [
+                # The backups have their own rule above
+                (alertRule {
+                  uid = "unit-failed";
+                  title = "Unit failed";
+                  expr = ''max by (name) (node_systemd_unit_state{instance="server",state="failed",name!~"restic-backups-.+[.]service"})'';
+                  threshold = 0;
+                  noData = "OK";
+                  for = "5m";
+                  summary = "{{ $labels.name }} failed: journalctl -u {{ $labels.name }}";
+                })
+                # A restart keeps the container's cgroup, hence its series: the start
+                # time changing three times in half an hour is a loop
+                (alertRule {
+                  uid = "container-restarting";
+                  title = "Container restarting";
+                  expr = ''max by (container) (changes(container_start_time_seconds{instance="server",container!=""}[30m]))'';
+                  threshold = 2;
+                  noData = "OK";
+                  for = "0s";
+                  summary = "{{ $labels.container }} restarted {{ $values.A.Value }} times in 30 min: Logs dashboard, container {{ $labels.container }}";
+                })
+                # The RAID holds the media library and runs around 90 %. Bind mounts of
+                # the same filesystems left out.
+                (alertRule {
+                  uid = "filesystem-full";
+                  title = "Filesystem almost full";
+                  expr =
+                    let
+                      fs = ''instance="server",fstype=~"ext4|xfs|btrfs|vfat",mountpoint!~"/nix/store|/srv/media"'';
+                    in
+                    "max by (mountpoint) (100 * (1 - node_filesystem_avail_bytes{${fs}} / node_filesystem_size_bytes{${fs}}))";
+                  threshold = 95;
+                  noData = "OK";
+                  summary = "{{ $labels.mountpoint }} is {{ humanize $values.A.Value }} % full";
+                })
+                (alertRule {
+                  uid = "smart-failed";
+                  title = "SMART check failed";
+                  expr = ''1 - smartctl_device_smart_status{instance="server"}'';
+                  threshold = 0;
+                  noData = "OK";
+                  for = "5m";
+                  summary = "Disk {{ $labels.device }} fails its SMART self-assessment: replace it (Disks dashboard)";
+                })
+                (alertRule {
+                  uid = "disk-errors";
+                  title = "Disk errors";
+                  expr = ''max by (device) (increase(smartctl_device_error_log_count{instance="server"}[6h]))'';
+                  threshold = 0;
+                  noData = "OK";
+                  for = "0s";
+                  summary = "Disk {{ $labels.device }} logged {{ humanize $values.A.Value }} new errors (Disks dashboard)";
+                })
+                # 1 = warning, 2 = critical. Presence and cable sensors left out: two
+                # "Presence" sensors read critical for empty slots.
+                (alertRule {
+                  uid = "hardware-sensor";
+                  title = "Hardware sensor out of range";
+                  expr = ''max by (name, type) (ipmi_sensor_state{instance="server",type!~"Entity Presence|Cable/Interconnect"}) or max by (name) ({__name__=~"ipmi_(temperature|fan_speed|voltage|current|power)_state",instance="server"})'';
+                  threshold = 0;
+                  noData = "OK";
+                  for = "5m";
+                  summary = "{{ $labels.name }} {{ $labels.type }}: {{ if eq $values.A.Value 2.0 }}critical{{ else }}warning{{ end }} (iDRAC)";
+                })
+                # The iDRAC's event log (SEL): PSU, fans, memory (ECC), PERC, chassis
+                (alertRule {
+                  uid = "idrac-event";
+                  title = "iDRAC event";
+                  expr = ''delta(ipmi_sel_entries_count{instance="server"}[1h])'';
+                  threshold = 0;
+                  noData = "OK";
+                  for = "0s";
+                  summary = "{{ humanize $values.A.Value }} new entries in the iDRAC's event log: ipmi-sel, or the iDRAC's web UI";
+                })
+                (alertRule {
+                  uid = "oom-kill";
+                  title = "Out of memory";
+                  expr = ''increase(node_vmstat_oom_kill{instance="server"}[1h])'';
+                  threshold = 0;
+                  noData = "OK";
+                  for = "0s";
+                  summary = "{{ humanize $values.A.Value }} processes killed for lack of memory in the last hour: journalctl -k -g oom";
+                })
+                # Patterns rather than every kernel error: each boot logs a few
+                # harmless ones (ACPI's IPMI region, wdat_wdt, the USB Wi-Fi adapter's first probes)
+                (alertRule {
+                  uid = "kernel-errors";
+                  title = "Kernel errors";
+                  datasource = "loki";
+                  expr = ''sum by (host) (count_over_time({host="server", unit="kernel"} |~ `(?i)(i/o error|medium error|critical medium|ext4-fs error|journal has aborted|remounting filesystem read-only|machine check|hardware error|edac.*error|soft lockup|hard lockup|blocked for more than|megaraid_sas.*(fault state|resetting|not operational|kill)|ata[0-9.]+: (exception|failed command|hard resetting)|segfault)` [1h]))'';
+                  threshold = 0;
+                  noData = "OK";
+                  for = "0s";
+                  summary = "{{ humanize $values.A.Value }} kernel errors in the last hour (disk, memory, filesystem, lockup): Logs dashboard, unit kernel";
                 })
               ];
             }

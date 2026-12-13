@@ -168,6 +168,12 @@ changes. See [secrets.md](secrets.md).
   127.0.0.1. Grafana, behind Authelia, trusts the `Remote-User` header from Caddy and
   provisions its datasource and dashboards from Nix. Containers in gluetun's namespace share
   one network interface, so their traffic is reported together.
+  Grafana alerts by email on late or failed backups and on system trouble (failed unit,
+  container restart loop, full filesystem, SMART, IPMI sensors and event log, OOM kill,
+  kernel errors).
+- Logs (`modules/nixos/logging.nix`): Alloy ships the systemd journal (units, kernel, and
+  the containers through Docker's journald driver) to Loki (30 days), on 127.0.0.1. Grafana
+  queries it: the Logs dashboard, or Explore.
 - `ipmi-fan-control`: adjusts the T330's fans to the CPU temperature through IPMI, and
   hands control back to the firmware when stopped.
 - Backups (`modules/nixos/backup-client.nix`): every night at 03:30, restic pushes `/srv`

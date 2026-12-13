@@ -82,6 +82,10 @@
     caddy = 2019;
     # Not 3000: Shelfarr (host network) runs Puma on 3000 behind Thruster
     grafana = 3030;
+    # Logs (modules/nixos/logging.nix): Loki stores them, Alloy ships the journal
+    loki = 3100;
+    lokiGrpc = 9096;
+    alloy = 12345;
   };
 
   # ProtonVPN via gluetun (private key lives in secrets/server.yaml)

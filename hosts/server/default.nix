@@ -19,6 +19,7 @@
     ../../modules/nixos/edge-certs.nix
     ../../modules/nixos/server-network.nix
     ../../modules/nixos/monitoring.nix
+    ../../modules/nixos/logging.nix
     ../../modules/nixos/torrent-mode-server.nix
     ../../modules/nixos/gluetun-watchdog.nix
     ../../modules/nixos/backup-client.nix
