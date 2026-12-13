@@ -26,7 +26,9 @@ let
   # provisioned datasource instead. Legacy string references ("prometheus", resolved
   # by name, which is "Prometheus") become {type, uid} objects. The Docker dashboard's
   # "Running containers" counted container_last_seen, which comes back empty here: ask
-  # the Docker engine instead (it also knows about stopped containers).
+  # the Docker engine instead (it also knows about stopped containers). Node Exporter
+  # Full's top row shows the RAID's filesystem in place of the swap (barely used here):
+  # its "SWAP Used" gauge becomes a copy of "Root FS Used" on /mnt/raid.
   grafanaDashboard =
     id: rev: sha256:
     pkgs.fetchurl {
@@ -71,6 +73,15 @@ let
             | walk(if type == "string" and startswith("count(container_last_seen{")
                    then "sum(engine_daemon_container_states_containers{instance=~\"$node\",state=\"running\"})"
                    else . end)
+            | (.panels // [] | map(select(.id == 154 and .title == "Root FS Used")) | first) as $root
+            | if $root then .panels |= map(
+                if .id == 21 and .title == "SWAP Used" then
+                  $root | .id = 21 | .title = "RAID FS Used" | .gridPos.x = 15
+                  | .description = "Used space on the RAID 5 (/mnt/raid: media, local backup)"
+                  | .targets |= map(.expr |= gsub("mountpoint=\"/\""; "mountpoint=\"/mnt/raid\""))
+                elif .id == 154 then .gridPos.x = 12
+                else . end)
+              else . end
             | del(.__inputs, .__requires, .id)' ${src} > $out/${name}.json
       '') dashboards
     )}
