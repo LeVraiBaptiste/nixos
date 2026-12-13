@@ -7,6 +7,10 @@
 # on the PERC virtual disk) as long as the BIOS lists the RAID first. Rolling back is
 # putting the RAID back first in the BIOS hard-disk sequence.
 #
+# Keep that former system: it is also the way back if the SSD dies. Boot it, restore
+# /srv from the local backup, and run this script again for the new SSD (its by-id path
+# here and in the configuration, see docs/disaster-recovery.md).
+#
 # Built by Nix with its tools (shellcheck runs at build time), then run as root:
 #
 #   nix build --impure --expr 'let pkgs = (builtins.getFlake "/etc/nixos").inputs.nixpkgs.legacyPackages.x86_64-linux;
@@ -44,13 +48,15 @@ confirm() {
 }
 
 # Same file list both times: everything on the current root except the media, the
-# temporary files and the mountpoints' contents (/boot is the old boot partition, on
+# local backup (/backups, /mnt/raid/backups on the SSD system), the temporary files and
+# the mountpoints' contents (/boot is the old boot partition, on
 # the SSD it is filled by nixos-install). Exit code 24, files that vanished during the
 # copy, is expected while the services run.
 copy() {
   local rc=0
   rsync -aHAXS --numeric-ids --info=progress2 "$@" \
     --exclude='/srv/media/*' \
+    --exclude='/backups' \
     --exclude='/lost+found' \
     --exclude='/tmp/*' \
     --exclude='/var/tmp/*' \
@@ -98,7 +104,7 @@ fi
 mountpoint -q "$NEW" || mount -o noatime "$PART" "$NEW"
 
 # Room: everything but the media must fit, with a margin
-need=$({ du -sxk --exclude="$OLD/srv/media" --exclude="$OLD/tmp" --exclude="$OLD/var/tmp" "$OLD" 2>/dev/null || true; } | cut -f1)
+need=$({ du -sxk --exclude="$OLD/srv/media" --exclude="$OLD/backups" --exclude="$OLD/tmp" --exclude="$OLD/var/tmp" "$OLD" 2>/dev/null || true; } | cut -f1)
 have=$(df -k --output=avail "$NEW" | tail -1)
 used=$(df -k --output=used "$NEW" | tail -1)
 say "To copy: $((need / 1024 / 1024)) GiB, SSD: $(((have + used) / 1024 / 1024)) GiB"

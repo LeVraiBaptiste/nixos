@@ -66,14 +66,44 @@ Everything at home stops (Home Assistant, Thread, media, Authelia) until the res
 ### SSD lost, RAID intact
 
 The OS, `/nix/store`, Docker and `/srv` are on the SSD (Kingston A400, motherboard SATA);
-the media and the local backup are on the RAID 5. The server's keys are in the local
-backup, so nothing changes in the repository.
+the media and the local backup are on the RAID 5. The RAID also still holds the system
+the server ran before the move to the SSD (NixOS generation 90, its own GRUB on the PERC
+virtual disk): **never delete it**, it is the way back. It does not need to be up to
+date: it only has to boot, the state comes from the local backup.
 
-1. Put in a new SSD and install NixOS on it (from the installer: GPT with a 1 MiB BIOS
-   boot partition, ext4 for `/`), with SSH access for `bat`.
-2. In `hosts/server/hardware-configuration.nix`, the UUID of the new `/`; in
-   `hosts/server/default.nix`, the new SSD's `/dev/disk/by-id/` path for GRUB, the write
-   cache rule and `smartDevices` (`modules/nixos/monitoring.nix`).
+**Right away, on the RAID system:**
+
+1. Boot it: automatic when the SSD is gone, otherwise F2 > System BIOS > Boot Settings >
+   BIOS Boot Settings > Hard-Disk Drive Sequence, the RAID first. Seen from it, the
+   media are in `/srv/media` and the local backup in `/backups/server`.
+2. Its `/srv` is the one of the migration (2026-12-13): restore the last night's state
+   over it, and update the images first, the apps may refuse a database written by a
+   newer version of themselves:
+   ```sh
+   sudo systemctl stop docker-compose
+   sudo nix-shell -p restic --run 'restic -r /backups/server --password-file /run/secrets/restic/password restore latest --target / --include /srv'
+   cd /etc/docker-compose && sudo docker compose -p homelab pull
+   sudo systemctl start docker-compose
+   ```
+   At most a day of state is lost (local backup at 03:00).
+3. Do not `rebuild server` from it: the configuration mounts `/` from the SSD. Its own
+   remote backup keeps running; the local one and the backup alerts do not exist there.
+
+**With a new SSD:**
+
+4. Plug it in and read its id: `ls /dev/disk/by-id/ | grep ata-`. Replace the old one
+   everywhere (`git grep SA400S37480G`): `hosts/server/default.nix` (GRUB, and the write
+   cache rule, without the `ata-` prefix), `modules/nixos/monitoring.nix` (SMART),
+   `scripts/migrate-ssd.sh`. The filesystem UUID stays: the script formats with it.
+5. Run `scripts/migrate-ssd.sh` as its header says (build it, `nix copy` it and the new
+   system, run it as root): it copies the RAID system and its state to the SSD and
+   installs the configuration there. Reboot with the SSD first in the BIOS.
+
+**If the RAID system is gone too**, install NixOS on the new SSD instead:
+
+1. From the installer: GPT with a 1 MiB BIOS boot partition, ext4 for `/` with the UUID
+   of `hosts/server/hardware-configuration.nix` (`mkfs.ext4 -U`), SSH access for `bat`.
+2. The new SSD's id, as in step 4 above.
 3. Restore the keys before deploying, so sops can decrypt the secrets:
    ```sh
    sudo mkdir -p /mnt/raid && sudo mount /dev/disk/by-uuid/975502a9-0f78-4e7c-93c5-cbda62706a69 /mnt/raid
@@ -81,13 +111,12 @@ backup, so nothing changes in the repository.
    sudo systemctl restart sshd
    ```
    (restic asks for the password: `restic/password` in `secrets/server.yaml`, read it on
-   the desktop with `sops -d`.) Then `ssh-keygen -R 10.20.0.3` on the workstations is
-   not needed: the host key is the old one.
+   the desktop with `sops -d`.) The host key is the old one: nothing to accept again on
+   the workstations.
 4. `rebuild server`, then restore `/srv`:
    ```sh
    ssh -t server 'sudo systemctl stop docker-compose && sudo restic-local restore latest --target / --include /srv && sudo systemctl start docker-compose'
    ```
-   At most a day of state is lost (local backup at 03:00).
 5. BIOS: hard-disk sequence with the SSD first.
 
 ### Machine lost
