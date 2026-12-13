@@ -1086,6 +1086,11 @@ in
     port = ports.cadvisor;
     extraOptions = [
       "--docker_only=true"
+      # Docker 29 keeps its containers in containerd, which cAdvisor's Docker factory
+      # reads directly: point it at the containerd dockerd runs itself (the default,
+      # /run/containerd, is a system containerd this host doesn't have). Without it the
+      # factory fails to register and only the root cgroup is exported.
+      "--containerd=/run/docker/containerd/containerd.sock"
       "--housekeeping_interval=30s"
       # Docker labels become Prometheus labels: keep only the compose service name
       # (the linuxserver images carry dozens of them)
