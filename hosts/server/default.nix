@@ -89,7 +89,7 @@
 
   # autobrr's torrents are ratio seeding only: once qbit_manage drops them
   # (config/server/qbit-manage/config.yml), their files go straight away
-  # instead of sitting 7 days in the recycle bin
+  # instead of sitting 2 days in the recycle bin
   systemd.services.autobrr-recycle-purge = {
     description = "Empty the recycle bin of autobrr's dropped torrents";
     serviceConfig = {

@@ -1,6 +1,6 @@
 # qbit_manage: deletes the torrents whose files are no longer in the Jellyfin
 # library (no hardlink left in /media/tv or /media/movies), after a minimum
-# seeding time, through a recycle bin emptied after 7 days.
+# seeding time, through a recycle bin emptied after 2 days.
 #
 # The container sees /srv/media with the library folders masked by empty tmpfs
 # (docker-compose.yml), so ignore_root_dir counts the downloads/cross-seed links
@@ -114,7 +114,7 @@ share_limits:
   # for a day (min_last_active gates every limit), and has paid its way back
   # (ratio 1), or after 4 days for the duds that never will, so they free the
   # budget for new grabs (measured in Dec 2026: the upload comes in the first
-  # 6-24 h and stops after 48 h, no grab got near ratio 1). Its files skip the 7 days in the recycle bin
+  # 6-24 h and stops after 48 h, no grab got near ratio 1). Its files skip the 2 days in the recycle bin
   # (purged by autobrr-recycle-purge on the host).
   autobrr:
     priority: 3
@@ -130,7 +130,8 @@ share_limits:
 
 recyclebin:
   enabled: true
-  empty_after_x_days: 7
+  # Long enough to undo a mistake, short enough to free the space soon
+  empty_after_x_days: 2
   save_torrents: true
   split_by_category: false
 

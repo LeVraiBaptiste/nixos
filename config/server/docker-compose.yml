@@ -239,7 +239,7 @@ services:
 
   # Deletes the torrents no longer in the Jellyfin library (no hardlink from
   # /media/tv or /media/movies) once seeded 72 h on C411 / 1 day elsewhere,
-  # through /srv/media/downloads/.RecycleBin (emptied after 7 days). Config in
+  # through /srv/media/downloads/.RecycleBin (emptied after 2 days). Config in
   # config/server/qbit-manage/config.yml, qBittorrent login (QBIT_USER,
   # QBIT_PASS) shared with autobrr's c411-check.env. Every hour.
   qbit-manage:
