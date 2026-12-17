@@ -41,7 +41,11 @@ machine: the RAID sits in the same case. Remote covers that.
   backups stay intact.
 - **desktop** holds the right to delete: SFTP as remote's `restic` user, with
   `~/.ssh/restic-prune`, from its Nebula address only. It reads the password with its
-  personal age key.
+  personal age key. Before pruning it checks that every snapshot added since the last run
+  is dated between that run and now: retention goes by the time a snapshot claims, so a
+  compromised server could otherwise push future-dated or backdated snapshots and have
+  the prune delete the real ones. On a mismatch nothing is deleted and
+  `restic-prune-server` fails; inspect with `restic-server snapshots`.
 
 Retention: 7 daily, 4 weekly, 6 monthly snapshots. Each prune also reads back 10% of the data.
 The local repository has the same retention, applied by the server after each backup

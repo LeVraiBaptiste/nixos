@@ -29,6 +29,50 @@ let
         "$@"
     '';
   };
+
+  # forget keeps snapshots by the time they claim, which the server sets (--time): a
+  # compromised server could push snapshots dated in the future, or backdated into each
+  # past week and month, and have this prune delete the real ones. Every snapshot that
+  # appeared since the last run must be dated between that run and now, else nothing is
+  # deleted and the unit fails. The state is the list checked last time; the first run
+  # trusts what is there (only the future check applies).
+  guard = pkgs.writeShellApplication {
+    name = "restic-prune-guard";
+    runtimeInputs = [
+      restic-server
+      pkgs.jq
+      pkgs.coreutils
+    ];
+    text = ''
+      state="$STATE_DIRECTORY/checked"
+      now=$(date +%s)
+      # Clock skew; backward, also a backup still running during the last check (its
+      # snapshot carries its start time)
+      ahead=3600
+      behind=21600
+
+      snapshots=$(restic-server snapshots --json | jq -r '.[] | "\(.id) \(.time)"')
+
+      [ -f "$state" ] || echo 0 > "$state"
+      last=$(head -n1 "$state")
+      bad=0
+      while read -r id time; do
+        [ -n "$id" ] || continue
+        grep -qxF "$id" <(tail -n +2 "$state") && continue
+        t=$(date -d "$time" +%s)
+        if [ "$t" -gt $((now + ahead)) ] || [ "$t" -lt $((last - behind)) ]; then
+          echo "Suspicious snapshot $id dated $time (last check $(date -d "@$last" -Is))"
+          bad=1
+        fi
+      done <<<"$snapshots"
+
+      if [ "$bad" -ne 0 ]; then
+        echo "Refusing to prune: check with 'restic-server snapshots', remove the bad ones by hand"
+        exit 2
+      fi
+      { echo "$now"; cut -d' ' -f1 <<<"$snapshots"; } > "$state"
+    '';
+  };
 in
 {
   environment.systemPackages = [ restic-server ];
@@ -43,8 +87,10 @@ in
     serviceConfig = {
       Type = "oneshot";
       User = "bat";
+      StateDirectory = "restic-prune-server";
     };
     script = ''
+      ${guard}/bin/restic-prune-guard
       ${restic-server}/bin/restic-server forget --prune \
         --keep-daily 7 --keep-weekly 4 --keep-monthly 6
       # Also reads back a tenth of the data, to catch corruption on remote's disk
