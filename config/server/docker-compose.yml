@@ -94,9 +94,12 @@ services:
       - NET_ADMIN
     devices:
       - /dev/net/tun:/dev/net/tun
+    # Loopback only: Docker's DNAT bypasses the NixOS firewall, a bare "port:port" would
+    # expose both Web UIs to the whole LAN without Authelia. Caddy and the host-network
+    # services reach them on localhost.
     ports:
-      - "@qbittorrent_port@:@qbittorrent_port@"
-      - "@prowlarr_port@:@prowlarr_port@"
+      - "127.0.0.1:@qbittorrent_port@:@qbittorrent_port@"
+      - "127.0.0.1:@prowlarr_port@:@prowlarr_port@"
     environment:
       TZ: @timezone@
       VPN_SERVICE_PROVIDER: "@gluetun_vpn_service_provider@"
