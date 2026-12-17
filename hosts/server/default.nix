@@ -217,31 +217,33 @@
       };
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
-    };
-    "Caddyfile" = pkgs.replaceVars ../../config/server/Caddyfile {
-      inherit (vars) domain;
-      edge_ip = vars.nebula.hosts.remote.ip;
-      authelia_port = toString vars.services.authelia.port;
-      ha_port = toString vars.services.homeassistant.port;
-      jellyfin_port = toString vars.services.jellyfin.port;
-      filebrowser_port = toString vars.services.filebrowser.port;
-      # Arr stack
-      qbittorrent_port = toString vars.services.qbittorrent.port;
-      prowlarr_port = toString vars.services.prowlarr.port;
-      sonarr_port = toString vars.services.sonarr.port;
-      radarr_port = toString vars.services.radarr.port;
-      bazarr_port = toString vars.services.bazarr.port;
-      cleanuparr_port = toString vars.services.cleanuparr.port;
-      autobrr_port = toString vars.services.autobrr.port;
-      shelfarr_port = toString vars.services.shelfarr.port;
-      audiobookshelf_port = toString vars.services.audiobookshelf.port;
-      caddy_admin_port = toString vars.monitoring.ports.caddy;
-    };
-    "authelia/configuration.yml" = pkgs.replaceVars ../../config/server/authelia/configuration.yml {
-      inherit (vars) domain;
-      authelia_port = toString vars.services.authelia.port;
-      smtp_username = vars.smtp.username;
-      smtp_sender = vars.smtp.sender;
+      # Mounted by their store path, not from /etc/docker-compose: a change then changes
+      # docker-compose.yml, and `up -d` recreates only caddy or authelia
+      caddyfile = pkgs.replaceVars ../../config/server/Caddyfile {
+        inherit (vars) domain;
+        edge_ip = vars.nebula.hosts.remote.ip;
+        authelia_port = toString vars.services.authelia.port;
+        ha_port = toString vars.services.homeassistant.port;
+        jellyfin_port = toString vars.services.jellyfin.port;
+        filebrowser_port = toString vars.services.filebrowser.port;
+        # Arr stack
+        qbittorrent_port = toString vars.services.qbittorrent.port;
+        prowlarr_port = toString vars.services.prowlarr.port;
+        sonarr_port = toString vars.services.sonarr.port;
+        radarr_port = toString vars.services.radarr.port;
+        bazarr_port = toString vars.services.bazarr.port;
+        cleanuparr_port = toString vars.services.cleanuparr.port;
+        autobrr_port = toString vars.services.autobrr.port;
+        shelfarr_port = toString vars.services.shelfarr.port;
+        audiobookshelf_port = toString vars.services.audiobookshelf.port;
+        caddy_admin_port = toString vars.monitoring.ports.caddy;
+      };
+      authelia_config = pkgs.replaceVars ../../config/server/authelia/configuration.yml {
+        inherit (vars) domain;
+        authelia_port = toString vars.services.authelia.port;
+        smtp_username = vars.smtp.username;
+        smtp_sender = vars.smtp.sender;
+      };
     };
   };
 

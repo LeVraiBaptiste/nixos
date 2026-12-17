@@ -22,15 +22,23 @@
       requires = [ "docker.service" ];
       wantedBy = [ "multi-user.target" ];
 
-      restartTriggers = lib.attrValues config.homelab.compose.files;
+      # A reload rather than a restart: `up -d` recreates only the containers whose
+      # definition changed, where a restart (down then up) stops the whole stack. Config
+      # files must be mounted by store path for their changes to show in the definition.
+      reloadTriggers = lib.attrValues config.homelab.compose.files;
 
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        WorkingDirectory = "/etc/docker-compose";
-        ExecStart = "${pkgs.docker}/bin/docker compose -p homelab up -d --remove-orphans";
-        ExecStop = "${pkgs.docker}/bin/docker compose -p homelab down";
-      };
+      serviceConfig =
+        let
+          up = "${pkgs.docker}/bin/docker compose -p homelab up -d --remove-orphans";
+        in
+        {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          WorkingDirectory = "/etc/docker-compose";
+          ExecStart = up;
+          ExecReload = up;
+          ExecStop = "${pkgs.docker}/bin/docker compose -p homelab down";
+        };
     };
 
     # The images use floating tags (latest, stable): without a pull they stay at the version

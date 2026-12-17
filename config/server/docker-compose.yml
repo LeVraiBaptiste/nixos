@@ -48,7 +48,7 @@ services:
     image: caddy:2
     network_mode: host
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - @caddyfile@:/etc/caddy/Caddyfile:ro
       - /srv/caddy/data:/data
       - /srv/caddy/certs:/certs:ro
       # Grafana's socket (modules/nixos/monitoring.nix)
@@ -84,7 +84,7 @@ services:
     image: authelia/authelia:latest
     restart: unless-stopped
     volumes:
-      - ./authelia/configuration.yml:/config/configuration.yml:ro
+      - @authelia_config@:/config/configuration.yml:ro
       - /run/secrets/rendered/authelia-users.yml:/config/users_database.yml:ro
       - /srv/authelia/data:/data
     network_mode: host

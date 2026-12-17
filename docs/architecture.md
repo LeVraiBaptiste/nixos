@@ -153,8 +153,10 @@ tunnel (if it drops, they lose the internet rather than leaking).
 it with `config/server/*` templates passed through `pkgs.replaceVars` (domain, ports,
 timezone from `vars`), and the module links them into `/etc/docker-compose`. A
 `docker-compose` systemd unit runs `docker compose -p homelab up -d --remove-orphans`
-and restarts whenever one of the files changes, so `rebuild server` is the only
-deployment step.
+and reloads (the same command) whenever one of the files changes, so `rebuild server`
+is the only deployment step. `up -d` recreates only the containers whose definition
+changed, so the Caddyfile and Authelia's configuration are mounted by their store path:
+a change to them changes `docker-compose.yml`, and only that container restarts.
 
 Secrets never go through the templates: sops-nix renders `authelia.env`,
 `gluetun.env` and `authelia-users.yml` into `/run/secrets/rendered/`, which compose
