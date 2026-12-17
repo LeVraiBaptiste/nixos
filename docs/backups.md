@@ -53,8 +53,8 @@ only, encrypted with the same password.
 Each successful run writes its time to
 `/var/lib/prometheus-node-exporter-textfile/restic-<name>.prom`, read by node_exporter
 (`restic_backup_last_success_timestamp_seconds{backup="srv"|"local"}`). Grafana shows it
-in the **Backups** dashboard and emails `vars.authelia.users.bat.email`, through the
-Gmail account Authelia sends from, when:
+in the **Backups** dashboard and emails the Gmail account Authelia sends from
+(`vars.smtp.username`, also the sender), when:
 
 - **Backup late**: no success for more than 26 hours (a missed night, a failure, a timer
   that no longer runs). A backup that never succeeded counts as late.

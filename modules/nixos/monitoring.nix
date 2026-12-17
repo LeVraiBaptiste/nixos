@@ -1236,7 +1236,8 @@ in
                 {
                   uid = "email";
                   type = "email";
-                  settings.addresses = vars.authelia.users.bat.email;
+                  # The Gmail account the alerts are sent from, not the Authelia user's address
+                  settings.addresses = vars.smtp.username;
                 }
               ];
             }
