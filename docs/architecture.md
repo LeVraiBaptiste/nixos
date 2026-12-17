@@ -114,6 +114,7 @@ flowchart TB
 
     caddy --> authelia["Authelia"]
     caddy --> ha["Home Assistant"]
+    ha --> thread["OTBR + Matter server"]
     caddy --> jellyfin["Jellyfin"]
     caddy --> abs["Audiobookshelf"]
     caddy -- "forward_auth" --> protected
@@ -136,6 +137,7 @@ flowchart TB
     end
 
     crossseed["cross-seed (no UI)"] -- "C411 torznab / inject" --> vpn
+    qbm["qbit-manage (no UI)"] -- "deletes seeded torrents" --> vpn
 
     vpn ==> proton(("ProtonVPN"))
     qbit --> media[("/srv/media")]
@@ -145,7 +147,9 @@ flowchart TB
 
 Most containers use host networking. qBittorrent, Prowlarr and FlareSolverr use
 `network_mode: service:gluetun` instead, so their only way out is gluetun's ProtonVPN
-tunnel (if it drops, they lose the internet rather than leaking).
+tunnel (if it drops, they lose the internet rather than leaking). Home Assistant reaches
+Thread devices through an OpenThread border router (Sonoff dongle) and Matter ones
+through matter-server, both on 127.0.0.1.
 
 ### How compose is deployed
 
@@ -166,8 +170,8 @@ changes. See [secrets.md](secrets.md).
 ### Other server units
 
 - Monitoring (`modules/nixos/monitoring.nix`): Prometheus (30 days) scrapes node_exporter,
-  cAdvisor (per container), the Docker engine and a qBittorrent exporter, all on
-  127.0.0.1. Grafana, behind Authelia, trusts the `Remote-User` header from Caddy and
+  cAdvisor (per container), the Docker engine, a qBittorrent exporter, IPMI, smartctl,
+  Caddy and Loki, all on 127.0.0.1. Grafana, behind Authelia, trusts the `Remote-User` header from Caddy and
   provisions its datasource and dashboards from Nix. Containers in gluetun's namespace share
   one network interface, so their traffic is reported together.
   Grafana alerts by email on late or failed backups and on system trouble (failed unit,
@@ -215,14 +219,15 @@ with the committed placeholders (`private/example/`) fails an assertion.
 ```
 /srv/
   hass/config/          Home Assistant
+  otbr/  matter/        Thread border router, Matter server
   caddy/data/           internal CA, state
   authelia/data/        sessions, storage (users file comes from /run/secrets)
   jellyfin/config/
   filebrowser/{data,database,config}/
-  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  autobrr/  shelfarr/
+  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  autobrr/  shelfarr/  qbit_manage/
   audiobookshelf/{config,metadata}/
   media/
-    downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/  c411/
+    downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/  autobrr/
 ```
 
 The directories are created by `systemd.tmpfiles` in `hosts/server/default.nix`.

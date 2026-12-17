@@ -18,25 +18,26 @@ Always rebuild through `scripts/rebuild.sh` (fish alias `rebuild`): it decrypts 
 
 ## Project Structure
 
-- `flake.nix` - Flake entry point with `desktop`, `laptop`, `server`, and `remote` configurations (nixpkgs unstable, home-manager, disko, sops-nix, zen-browser, claude-foreman)
+- `flake.nix` - Flake entry point with `desktop`, `laptop`, `server`, and `remote` configurations (nixpkgs unstable, home-manager, disko, sops-nix, zen-browser, claude-foreman, gamepad-desktop)
 - `hosts/` - Host-specific configurations (each host is a directory with `default.nix` + `hardware-configuration.nix`)
-    - `desktop/` - Desktop: nvidia, steam, dictation, obs, davinci-resolve, all modules
-    - `laptop/` - Laptop: lighter config (no nvidia, steam, or dictation)
-    - `server/` - Home server (Dell T330): docker-compose services (Home Assistant, Jellyfin, media stack behind gluetun)
-    - `remote/` - Public-facing gateway: Nebula lighthouse + relay, native Caddy ingress (`modules/nixos/edge.nix`), uses disko
+    - `desktop/` - Desktop: nvidia, Steam, dictation server (Whisper) + ollama, OBS, DaVinci Resolve, gamepad-desktop, weekly restic prune
+    - `laptop/` - Laptop: lighter config (Intel graphics, no nvidia), dictation client using the desktop's server, sshfs
+    - `server/` - Home server (Dell T330): docker-compose services (Home Assistant + Thread/Matter, Jellyfin, Audiobookshelf, Authelia, media stack behind gluetun), Prometheus/Loki/Grafana, nightly restic backups
+    - `remote/` - Public-facing gateway: Nebula lighthouse + relay, native Caddy ingress (`modules/nixos/edge.nix`), append-only restic repository, uses disko
 - `modules/` - Modular components:
-    - `nixos/` - System-level NixOS modules (boot, network, bluetooth, gnome, audio, printing, nvidia, docker, ssh, steam, brave, dictation, obs, ollama, etc.)
+    - `nixos/` - System-level NixOS modules: workstation (boot, network, bluetooth, gnome, audio, printing, nvidia, intel-graphics, steam, browsers, dictation, obs, ollama, torrent-mode-gnome, ...), server (docker-compose, server-network, monitoring, logging, gluetun-watchdog, torrent-mode-server, backup-client), remote (edge, edge-certs, backup-repo), shared (nix, nebula, ssh, locale)
     - `home/` - Home-manager modules (git, fish, dev tools, claude-code, ghostty, kitty, neovim, tmux, lazygit, messaging, ssh, locale)
 - `config/` - Dotfiles and service configs
     - `nvim/` - Neovim configuration (NvChad-based)
     - `ghostty.conf`, `kitty.conf`, `lazygit.yml`, `tmux.conf` - Terminal/tool configs
-    - `server/` - Server docker-compose and Caddyfile
-- `scripts/` - Shell/Python scripts (dictation, whisper speech-to-text, IPMI fan control)
-    - `ci/` - Helpers for the GitHub workflows (`eval-host.sh` evaluates a host with the placeholder values, `runtime-drvs.py` estimates its runtime closure for vulnix)
+    - `gnome-torrent-mode/` - GNOME Shell extension (quick settings toggle for the server's torrent profiles)
+    - `server/` - Server docker-compose, Caddyfile and app configs (Authelia, autobrr, qbit-manage, Jellyfin branding)
+- `scripts/` - Shell/Python scripts (rebuild, dictation and Whisper, Nebula certificates, IPMI fan control, orca-ide bump, server SSD migration)
+    - `ci/` - Helpers for the GitHub workflows (`eval-host.sh` evaluates a host with the placeholder values, `check-sops-encrypted.sh`, `closure-diff.py` for the flake.lock PRs, `runtime-drvs.py` + `vulnix-sarif.py` for vulnix)
     - `check-private-leaks.sh` - pre-commit hook (`.githooks/`), refuses staged values from `private/vars.yaml`
 - `.github/workflows/` - `ci.yml` (nixfmt/statix/deadnix, gitleaks, sops check, eval), `update.yml` (weekly flake.lock + orca-ide PRs), `vulnix.yml` (weekly CVE scan to code scanning alerts, never in the public logs)
 - `models/` - Whisper model files (ggml-base, ggml-medium, ggml-large-v3-turbo)
-- `overlays/` - Nix overlays (claude-code)
+- `overlays/` - Nix overlays (orca-ide)
 - `docs/` - Documentation (architecture, backups, disaster recovery, nebula setup, secrets)
 - `vars.nix` - Shared non-secret values (LAN/Nebula IPs and groups, ports, public keys), committed
 - `nebula/` - Nebula CA and host certificates (public; keys stay on the hosts, CA key on the workstation)

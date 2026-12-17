@@ -34,8 +34,9 @@ ssh-keyscan -t ed25519 <host> | ssh-to-age
 age-keygen -o ~/.config/sops/age/keys.txt
 ```
 
-After editing, add the new key in `hosts/server/default.nix` (`sops.secrets`) if it is
-new, then rebuild the server. Changed secrets restart `docker-compose.service`.
+After editing, declare a new key in `sops.secrets` of the module that uses it
+(`hosts/server/default.nix`, or e.g. `monitoring.nix`, `backup-client.nix`), then rebuild
+the server. Changed secrets restart `docker-compose.service`.
 
 ## Personal values (`private/`)
 

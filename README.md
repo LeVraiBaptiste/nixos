@@ -11,7 +11,7 @@ identities) stay encrypted so the repo can be public.
 | Host      | Role                                                                             |
 |-----------|----------------------------------------------------------------------------------|
 | `desktop` | Workstation: GNOME, nvidia, Steam, OBS, DaVinci Resolve, local Whisper dictation |
-| `laptop`  | Lighter workstation (no nvidia, Steam or dictation server)                       |
+| `laptop`  | Lighter workstation (Intel graphics, dictation through the desktop's server)     |
 | `server`  | Home server (Dell T330): Home Assistant, Jellyfin, media stack, Authelia         |
 | `remote`  | Public gateway: Nebula lighthouse, Caddy ingress, installed with disko           |
 
@@ -98,6 +98,7 @@ flowchart TB
         radarr["Radarr"]
         bazarr["Bazarr"]
         cleanuparr["Cleanuparr"]
+        autobrr["autobrr"]
         shelfarr["Shelfarr"]
         grafana["Grafana"]
 
@@ -122,12 +123,12 @@ hosts/<host>/     default.nix + hardware-configuration.nix
 modules/nixos/    System modules (boot, network, gnome, nvidia, docker, edge, ...)
 modules/home/     Home-manager modules (git, fish, neovim, tmux, ghostty, ...)
 config/           Dotfiles and service configs (nvim, tmux, docker-compose, Caddyfile)
-overlays/         Package overlays
-scripts/          Rebuild, dictation, backups, IPMI fan control
+overlays/         Package overlays (orca-ide)
+scripts/          Rebuild, dictation, Nebula certificates, IPMI fan control, CI helpers
 vars.nix          Shared non-secret values (LAN/Nebula IPs and groups, ports)
 private/          Personal values, sops-encrypted (see below)
 secrets/          sops-encrypted secrets for the server
-docs/             Architecture, Nebula setup, secrets
+docs/             Architecture, backups, disaster recovery, Nebula setup, secrets
 nebula/           Nebula CA and host certificates (public)
 ```
 
