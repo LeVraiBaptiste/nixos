@@ -1,6 +1,5 @@
 # OVH dedicated server — Nebula lighthouse and relay, Caddy ingress (internet-facing)
 {
-  config,
   lib,
   pkgs,
   vars,

@@ -1,10 +1,10 @@
-{ pkgs, vars, ... }:
+{ vars, ... }:
 let
   inherit (vars.git) personal work;
   myScript = builtins.readFile ../../scripts/folderSelect.sh;
 in
 {
-  home-manager.users.bat = { pkgs, ... }: {
+  home-manager.users.bat = {
     programs.bash.enable = true;
     home.stateVersion = "24.11";
 

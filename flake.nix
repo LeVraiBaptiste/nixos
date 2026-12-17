@@ -45,13 +45,10 @@
 
   outputs =
     inputs@{
-      self,
       nixpkgs,
       home-manager,
       disko,
       sops-nix,
-      zen-browser,
-      claude-foreman,
       private,
       ...
     }:
@@ -77,7 +74,6 @@
         inherit system;
         config.allowUnfree = true;
         overlays = [
-          # (import ./overlays/claude-code.nix)
           (import ./overlays/orca-ide.nix)
         ];
       };

@@ -1,7 +1,6 @@
 # Dell T330 — headless Docker host, managed via SSH
 {
   config,
-  lib,
   pkgs,
   vars,
   ...

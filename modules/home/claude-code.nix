@@ -7,7 +7,6 @@
 # session's status (busy/idle/waiting). Orca leaves a non-Orca statusLine alone.
 {
   pkgs,
-  lib,
   inputs,
   ...
 }:

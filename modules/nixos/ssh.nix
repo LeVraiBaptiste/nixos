@@ -1,5 +1,4 @@
-{ lib, ... }:
-{
+_: {
   services.openssh = {
     enable = true;
     settings = {
