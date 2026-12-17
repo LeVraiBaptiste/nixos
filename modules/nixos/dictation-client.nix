@@ -73,11 +73,14 @@ in
 
       path = [ pkgs.ffmpeg ];
 
+      # [Unit] option: in serviceConfig systemd ignores it and the unit crash-loops
+      # without a model. `whisper-model switch` restarts it once one is there.
+      unitConfig.ConditionPathExists = activeModelLink;
+
       serviceConfig = {
         ExecStart = "${whisperCpu}/bin/whisper-server --model ${activeModelLink} --host 127.0.0.1 --port 8080 --convert -l fr --beam-size 5 --best-of 5";
         Restart = "on-failure";
         RestartSec = 5;
-        ConditionPathExists = activeModelLink;
       };
     };
 
