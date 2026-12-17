@@ -21,6 +21,8 @@ authelia:
     users:
         bat:
             email: ENC[AES256_GCM,data:sI+Hei3sGf2STIE347WBOoY=,iv:6OVW1726y+fv5zlEpqzW06PlMGXEhSlxoh/3d3aq7gE=,tag:YiARENXtFQRML3856bIpeg==,type:str]
+desktop:
+    mac: ENC[AES256_GCM,data:md40C28oogjG0k4tsGVTpJ4=,iv:ZcZMCGpqNS6rRYUTkPPdBjXlxJ1K9vvWZ+tKmFdvvhM=,tag:BrN/kmQ0ojOJH6ZYR0uTXA==,type:str]
 sops:
     age:
         - enc: |
@@ -50,7 +52,7 @@ sops:
             NLQkO7GcwC6ds2QoWoKHwBFrdWviqqoExIDRBm0oVomAwxxLXKaDCg==
             -----END AGE ENCRYPTED FILE-----
           recipient: age1prl2cuslk7vj8jjp9yzu5xne9u85q4dya2ymazkcngjjnumz4ueqky3pge
-    lastmodified: "2026-11-25T16:39:09Z"
-    mac: ENC[AES256_GCM,data:ext1p9SOkjDchJCW1jh60UDnYMsjZqdJglYsfQz+htap2vXfyXCBunyqJl2UNamn2UDe/K72bmwecM0JFTVB3UZIfbtfYDXWTQS39r4wQpqXW7faXT3RhbK2aWS5IL6lKasN+MIePWguiR7l/0fagfxBvZTXsyXPxD6HvQYzYrc=,iv:6B4wzeXRCeoa+sChy184FszloeJf8W7bYN6zCFJINrM=,tag:LQLlzexFnTo//pcSWC4QEg==,type:str]
+    lastmodified: "2026-12-17T18:45:17Z"
+    mac: ENC[AES256_GCM,data:5wi2sG+7WY61opyu7/iCOD0FSXayHf2wfCxZEVRBqCAku8L1MHeeDrWmDUouVZmpdwIx3f8rssA5JJ9UjphnahY9zIzJkpPIESpfnqNfiP7bF7CUU3ocOvPsi97cnfaTBij1kIOIa+ivhPNdlBt67gpD0fkAMPCLlpVlwmo2/44=,iv:ejTaEmkHCVg01NZJNOTFnXyoDTur3bn5YmEGBiD/Ch0=,tag:52CFiZ9FllrJdwZoLLpBug==,type:str]
     unencrypted_suffix: _unencrypted
     version: 3.13.3

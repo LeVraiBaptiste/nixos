@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, vars, ... }:
 {
   programs.fish = {
     enable = true;
@@ -62,7 +62,7 @@
       t = "tmux attach || tmux";
       ssh-desktop = "tmux detach-client -E 'ssh desktop -t tmux new-session -A -s default'";
       # Magic packet sent by the server over powerline (modules/nixos/server-network.nix)
-      wake-desktop = "ssh server ether-wake -b -i eno2 34:5a:60:19:2a:a7";
+      wake-desktop = "ssh server ether-wake -b -i eno2 ${vars.desktop.mac}";
     };
   };
 
