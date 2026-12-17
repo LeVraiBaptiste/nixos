@@ -29,7 +29,13 @@ access_control:
     - domain: '*.@domain@'
       policy: two_factor
 
+# Defaults are 1h with a 5 min inactivity timeout, a new login (and TOTP) several times
+# a day. "Remember me" on the login page ignores inactivity and keeps the session for
+# remember_me instead: tick it on your own machines, leave it off elsewhere.
 session:
+  expiration: '1 day'
+  inactivity: '4 hours'
+  remember_me: '1 month'
   cookies:
     - domain: @domain@
       authelia_url: https://auth.@domain@
