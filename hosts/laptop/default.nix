@@ -53,11 +53,9 @@
   # Wake-on-LAN
   environment.systemPackages = with pkgs; [ wol ];
 
-  # Remote desktop for GPU-accelerated dictation: LAN at home, Nebula elsewhere
-  services.dictation-client.remoteHosts = [
-    "desktop.local.com"
-    vars.nebula.hosts.desktop.ip
-  ];
+  # Remote desktop for GPU-accelerated dictation, over Nebula only (direct on the LAN at
+  # home thanks to preferred_ranges, the desktop doesn't open these ports to the LAN)
+  services.dictation-client.remoteHosts = [ vars.nebula.hosts.desktop.ip ];
 
   # GNOME Desktop Environment
   services.xserver.enable = true;

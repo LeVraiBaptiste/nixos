@@ -55,6 +55,8 @@ in
     path = [ pkgs.ffmpeg ];
 
     serviceConfig = {
+      # All interfaces, but no firewall opening: reachable from outside through Nebula only
+      # (workstation group, hosts/desktop)
       ExecStart = "${whisperCuda}/bin/whisper-server --model ${activeModelLink} --host 0.0.0.0 --port 8080 --convert -l fr --beam-size 5 --best-of 5";
       Restart = "on-failure";
       RestartSec = 5;
@@ -65,8 +67,6 @@ in
       ];
     };
   };
-
-  networking.firewall.allowedTCPPorts = [ 8080 ];
 
   system.activationScripts.whisperModels = {
     text = ''
