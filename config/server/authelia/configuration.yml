@@ -21,8 +21,13 @@ authentication_backend:
       salt_length: 16
       key_length: 32
 
+# Every app behind forward_auth is admin-grade (files, torrents, *arr, Grafana): password
+# plus TOTP. deny by default, so a host missing from the rules is refused, not open.
 access_control:
-  default_policy: one_factor
+  default_policy: deny
+  rules:
+    - domain: '*.@domain@'
+      policy: two_factor
 
 session:
   cookies:
