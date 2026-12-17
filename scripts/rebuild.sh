@@ -2,6 +2,10 @@
 set -euo pipefail
 
 FLAKE="/etc/nixos"
+
+# Leak guard on commits made from this machine (scripts/check-private-leaks.sh)
+git -C "$FLAKE" config core.hooksPath .githooks
+
 HOSTNAME=$(hostname)
 TARGET="${1:-$HOSTNAME}"
 
