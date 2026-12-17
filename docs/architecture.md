@@ -108,41 +108,18 @@ block in the server's Caddyfile. Apps hosted on `remote` itself just add their o
 ## Server services
 
 ```mermaid
-flowchart TB
-    mesh["Nebula (from remote)"] --> caddy["Caddy"]
-    lan["LAN"] --> caddy
+flowchart LR
+    in["Nebula / LAN"] --> caddy["Caddy"]
 
-    caddy --> authelia["Authelia"]
-    caddy --> ha["Home Assistant"]
-    ha --> thread["OTBR + Matter server"]
-    caddy --> jellyfin["Jellyfin"]
-    caddy --> abs["Audiobookshelf"]
-    caddy -- "forward_auth" --> protected
+    caddy --> own["<b>Own login</b><br/>Home Assistant<br/>Jellyfin · Audiobookshelf"]
+    own -.- thread["OTBR + Matter server"]
+    caddy -- "forward_auth" --> sso["<b>Behind Authelia</b><br/>*arr apps · FileBrowser<br/>autobrr · Grafana"]
 
-    subgraph protected["Behind Authelia"]
-        filebrowser["FileBrowser"]
-        sonarr["Sonarr"]
-        radarr["Radarr"]
-        bazarr["Bazarr"]
-        cleanuparr["Cleanuparr"]
-        autobrr["autobrr"]
-        shelfarr["Shelfarr"]
-        grafana["Grafana"]
-
-        subgraph vpn["gluetun network namespace"]
-            qbit["qBittorrent"]
-            prowlarr["Prowlarr"]
-            flare["FlareSolverr"]
-        end
-    end
-
-    crossseed["cross-seed (no UI)"] -- "C411 torznab / inject" --> vpn
-    qbm["qbit-manage (no UI)"] -- "deletes seeded torrents" --> vpn
-
-    vpn ==> proton(("ProtonVPN"))
-    qbit --> media[("/srv/media")]
-    media --> jellyfin
-    media --> abs
+    sso --> dl["<b>Download stack</b><br/>qBittorrent · Prowlarr<br/>(gluetun namespace)"]
+    helpers["<b>No UI</b><br/>cross-seed · qbit-manage"] --> dl
+    dl ==> vpn(("ProtonVPN"))
+    dl --> media[("/srv/media")]
+    media --> own
 ```
 
 Most containers use host networking. qBittorrent, Prowlarr and FlareSolverr use
