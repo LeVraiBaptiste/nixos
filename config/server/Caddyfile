@@ -1,6 +1,9 @@
 {
-  # Scraped by Prometheus (modules/nixos/monitoring.nix) on 127.0.0.1 (host network)
-  admin localhost:@caddy_admin_port@
+  # Admin API on a socket inside the container (a tmpfs, see docker-compose.yml), not on
+  # 127.0.0.1: the host-network apps exposed without Authelia (Jellyfin, Audiobookshelf,
+  # Home Assistant) share that loopback, one compromised could load a config without
+  # forward_auth. `docker exec … caddy reload` reads this address from the Caddyfile.
+  admin unix//run/caddy/admin.sock
   # Requests, status codes, response times and sizes, labeled by site
   metrics {
     per_host
@@ -122,4 +125,10 @@ grafana.@domain@ {
   import public_cert grafana.@domain@
   import authelia
   reverse_proxy localhost:@grafana_port@
+}
+
+# Metrics only (read-only), scraped by Prometheus (modules/nixos/monitoring.nix)
+http://:@caddy_admin_port@ {
+  bind 127.0.0.1
+  metrics
 }

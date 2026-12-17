@@ -78,7 +78,7 @@
     qbittorrent = 9352;
     ipmi = 9290;
     smartctl = 9633;
-    # Admin API of the server's Caddy (config/server/Caddyfile), which serves /metrics
+    # Metrics of the server's Caddy (config/server/Caddyfile), its admin API is on a socket
     caddy = 2019;
     # Not 3000: Shelfarr (host network) runs Puma on 3000 behind Thruster
     grafana = 3030;

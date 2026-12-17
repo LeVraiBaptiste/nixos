@@ -51,6 +51,9 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/caddy/data:/data
       - /srv/caddy/certs:/certs:ro
+    # Admin socket (Caddyfile): fresh on each start, no stale socket left behind
+    tmpfs:
+      - /run/caddy
     restart: unless-stopped
 
   jellyfin:
