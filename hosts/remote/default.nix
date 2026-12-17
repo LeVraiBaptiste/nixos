@@ -101,6 +101,9 @@
   };
 
   # User account
+  # Deployed with nixos-rebuild --target-host: the closure is copied as bat, unsigned
+  nix.settings.trusted-users = [ "bat" ];
+
   users.users.bat = {
     isNormalUser = true;
     description = "bat";

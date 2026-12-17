@@ -3,10 +3,9 @@ _: {
     "nix-command"
     "flakes"
   ];
-  nix.settings.trusted-users = [
-    "root"
-    "bat"
-  ];
+  # trusted-users stays at its default (root): a trusted user can make the daemon accept
+  # any store path, which is root without sudo. Only the deploy targets add bat
+  # (nixos-rebuild --target-host copies the closure as bat).
 
   # Auto garbage-collect old generations
   nix.gc = {
