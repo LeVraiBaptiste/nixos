@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Turn `vulnix --json` output into a Markdown section, highest CVSS first.
+"""Turn `vulnix --json` output into SARIF for GitHub code scanning.
 
-Usage: vulnix-report.py host vulnix.json [runtime-drvs.txt]
+Usage: vulnix-sarif.py host vulnix.json [runtime-drvs.txt] > vulnix.sarif
 With the output of runtime-drvs.py, only packages in the runtime closure are
-listed, the others are just counted.
+reported. One result per (package, CVE), anchored on hosts/<host>/default.nix:
+the repository is public, and code scanning alerts are only visible to people
+with write access, unlike issues, logs and artifacts.
 """
 import json
 import os
@@ -80,32 +82,62 @@ if len(sys.argv) > 3:
     findings = kept
 
 
-def worst(f):
-    # cvssv3_basescore also scores the whitelisted CVEs
-    return max((f["cvssv3_basescore"].get(c, 0) for c in f["affected_by"]), default=0)
-
-
-findings.sort(key=worst, reverse=True)
-high = sum(1 for f in findings if worst(f) >= 7)
-
-extra = f" {build_only} more only in build dependencies." if build_only else ""
-if hidden:
-    extra += f" {hidden} CVEs left out, patched in nixpkgs."
-
-print(f"## {host}\n")
-if not findings:
-    print(f"No known vulnerability.{extra}\n")
-    sys.exit()
-
-print(f"{len(findings)} affected packages, {high} with a CVSS ≥ 7.{extra}\n")
-print("<details><summary>Details</summary>\n")
-print("| CVSS | Package | CVEs |")
-print("|---|---|---|")
+results = []
+rules = {}
 for f in findings:
     scores = f["cvssv3_basescore"]
-    cves = ", ".join(
-        f"[{c}](https://nvd.nist.gov/vuln/detail/{c}) ({scores.get(c, '?')})"
-        for c in sorted(f["affected_by"], key=lambda c: scores.get(c, 0), reverse=True)
-    )
-    print(f"| {worst(f) or '?'} | {f['name']} | {cves} |")
-print("\n</details>\n")
+    for cve in sorted(f["affected_by"]):
+        score = scores.get(cve, 0)
+        url = f"https://nvd.nist.gov/vuln/detail/{cve}"
+        rules[cve] = {
+            "id": cve,
+            "shortDescription": {"text": cve},
+            "helpUri": url,
+            "help": {"text": url, "markdown": f"[{cve}]({url}) on NVD"},
+            # Shown as critical/high/medium/low; 0 means unknown
+            "properties": {"tags": ["security", "vulnix"], "security-severity": str(score or "")},
+        }
+        results.append(
+            {
+                "ruleId": cve,
+                "level": "error" if score >= 7 else "warning",
+                "message": {"text": f"{f['name']} on {host}: {cve} (CVSS {score or '?'})"},
+                "locations": [
+                    {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": f"hosts/{host}/default.nix"},
+                            "region": {"startLine": 1},
+                        }
+                    }
+                ],
+                # Same alert across version bumps, until the CVE no longer applies
+                "partialFingerprints": {"vulnix/v1": f"{host}/{f['pname']}/{cve}"},
+            }
+        )
+
+for r in rules.values():
+    if not r["properties"]["security-severity"]:
+        del r["properties"]["security-severity"]
+
+json.dump(
+    {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "vulnix",
+                        "informationUri": "https://github.com/nix-community/vulnix",
+                        "rules": list(rules.values()),
+                    }
+                },
+                "results": results,
+            }
+        ],
+    },
+    sys.stdout,
+    indent=1,
+)
+# Counts only, for the run log (which is public)
+print(f"{host}: {len(results)} findings, {build_only} packages only in build dependencies, {hidden} CVEs patched in nixpkgs", file=sys.stderr)
