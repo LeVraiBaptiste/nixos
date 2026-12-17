@@ -1160,20 +1160,23 @@ in
     enable = true;
     settings = {
       server = {
-        http_addr = "127.0.0.1";
-        http_port = ports.grafana;
+        # A socket, not 127.0.0.1: the host-network apps exposed without Authelia
+        # (Jellyfin, Audiobookshelf, Home Assistant) share that loopback, one compromised
+        # could send Remote-User itself. Only the Caddy container mounts /run/grafana.
+        protocol = "socket";
+        socket = "/run/grafana/grafana.sock";
         domain = "grafana.${vars.domain}";
         root_url = "https://grafana.${vars.domain}/";
       };
 
       # Authelia already authenticated the user: Caddy's forward_auth sets Remote-User
-      # (and strips any copy sent by the client). Only Caddy, on localhost, is trusted.
+      # (and strips any copy sent by the client). Only Caddy reaches the socket, so no IP
+      # whitelist (a socket peer has no address, a whitelist would refuse it).
       "auth.proxy" = {
         enabled = true;
         header_name = "Remote-User";
         header_property = "username";
         headers = "Name:Remote-Name Email:Remote-Email";
-        whitelist = "127.0.0.1, ::1";
         auto_sign_up = true;
       };
       # No other way in: no login form, no basic auth on the API
@@ -1403,6 +1406,11 @@ in
     };
   };
 
+  # Kept across restarts: the Caddy container bind-mounts the directory, a new one would
+  # leave it looking at the deleted old one
+  systemd.services.grafana.serviceConfig.RuntimeDirectoryPreserve = "yes";
+  systemd.tmpfiles.rules = [ "d /run/grafana 0755 grafana grafana -" ];
+
   systemd.services.grafana.serviceConfig.ExecStartPre = [
     (pkgs.writeShellScript "grafana-secret-key" ''
       key=${config.services.grafana.dataDir}/secret_key
@@ -1411,5 +1419,7 @@ in
         ${lib.getExe pkgs.openssl} rand -hex 32 > "$key"
       fi
     '')
+    # The directory outlives Grafana: a socket left by a crash would fail the next bind
+    "${pkgs.coreutils}/bin/rm -f /run/grafana/grafana.sock"
   ];
 }

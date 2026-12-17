@@ -80,8 +80,6 @@
     smartctl = 9633;
     # Metrics of the server's Caddy (config/server/Caddyfile), its admin API is on a socket
     caddy = 2019;
-    # Not 3000: Shelfarr (host network) runs Puma on 3000 behind Thruster
-    grafana = 3030;
     # Logs (modules/nixos/logging.nix): Loki stores them, Alloy ships the journal
     loki = 3100;
     lokiGrpc = 9096;

@@ -51,6 +51,8 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/caddy/data:/data
       - /srv/caddy/certs:/certs:ro
+      # Grafana's socket (modules/nixos/monitoring.nix)
+      - /run/grafana:/run/grafana
     # Admin socket (Caddyfile): fresh on each start, no stale socket left behind
     tmpfs:
       - /run/caddy

@@ -120,11 +120,12 @@ audiobooks.@domain@ {
   reverse_proxy localhost:@audiobookshelf_port@
 }
 
-# Grafana (signs the Authelia user in through the Remote-User header)
+# Grafana (signs the Authelia user in through the Remote-User header), on a socket only
+# this container mounts (modules/nixos/monitoring.nix)
 grafana.@domain@ {
   import public_cert grafana.@domain@
   import authelia
-  reverse_proxy localhost:@grafana_port@
+  reverse_proxy unix//run/grafana/grafana.sock
 }
 
 # Metrics only (read-only), scraped by Prometheus (modules/nixos/monitoring.nix)

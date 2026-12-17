@@ -235,7 +235,6 @@
       autobrr_port = toString vars.services.autobrr.port;
       shelfarr_port = toString vars.services.shelfarr.port;
       audiobookshelf_port = toString vars.services.audiobookshelf.port;
-      grafana_port = toString vars.monitoring.ports.grafana;
       caddy_admin_port = toString vars.monitoring.ports.caddy;
     };
     "authelia/configuration.yml" = pkgs.replaceVars ../../config/server/authelia/configuration.yml {
