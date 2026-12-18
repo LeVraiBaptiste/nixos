@@ -56,11 +56,25 @@
         Type = "oneshot";
         WorkingDirectory = "/etc/docker-compose";
       };
+      # A registry rate limit (seen on lscr.io: all the images pulled at once) used to stop
+      # the script at the pull, so no container was updated that week, not even the ones
+      # whose image had come down. Fewer pulls at once, retried; whatever was pulled is
+      # applied anyway, and the unit still fails afterwards so the Grafana alert fires.
       script = ''
-        ${pkgs.docker}/bin/docker compose -p homelab pull --quiet
-        ${pkgs.docker}/bin/docker compose -p homelab up -d --remove-orphans
+        compose="${pkgs.docker}/bin/docker compose -p homelab"
+        pulled=false
+        for attempt in 1 2 3; do
+          if $compose --parallel 4 pull --quiet; then
+            pulled=true
+            break
+          fi
+          echo "pull failed (attempt $attempt), retrying in a minute"
+          sleep 60
+        done
+        $compose up -d --remove-orphans
         # The replaced images, now untagged
         ${pkgs.docker}/bin/docker image prune --force
+        $pulled || { echo "some images could not be pulled, see above"; exit 1; }
       '';
     };
 
