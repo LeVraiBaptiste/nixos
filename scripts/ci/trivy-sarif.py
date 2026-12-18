@@ -14,12 +14,48 @@ import sys
 # Rules are tagged docker (vulnix-sarif.py tags nixos) to tell both apart in the Security
 # tab, along with tool:trivy / tool:vulnix.
 
+# Exposure of each image, also a tag (exposure-<tier>), to filter the Security tab with
+# tag:exposure-internet first:
+#   internet  reads untrusted input from the internet without a login: the public sites
+#             (Caddy, Authelia, Home Assistant, Jellyfin), the BitTorrent peers
+#             (qBittorrent) and the pages of the indexers (Byparr's browser)
+#   authelia  web UI only reachable after Authelia (password + TOTP)
+#   internal  no web UI published (VPN, Thread/Matter, background jobs)
+# The tier is part of the rule id: rules are shared by every image of an analysis set,
+# and a CVE found in two images of different tiers would otherwise get one set of tags.
+# An image missing here fails the scan, so a new service gets classified.
+EXPOSURE = {
+    "caddy": "internet",
+    "authelia/authelia": "internet",
+    "ghcr.io/home-assistant/home-assistant": "internet",
+    "jellyfin/jellyfin": "internet",
+    "lscr.io/linuxserver/qbittorrent": "internet",
+    "ghcr.io/thephaseless/byparr": "internet",
+    "filebrowser/filebrowser": "authelia",
+    "lscr.io/linuxserver/prowlarr": "authelia",
+    "lscr.io/linuxserver/sonarr": "authelia",
+    "lscr.io/linuxserver/radarr": "authelia",
+    "lscr.io/linuxserver/bazarr": "authelia",
+    "ghcr.io/cleanuparr/cleanuparr": "authelia",
+    "ghcr.io/autobrr/autobrr": "authelia",
+    "qmcgaw/gluetun": "internal",
+    "openthread/border-router": "internal",
+    "ghcr.io/matter-js/matterjs-server": "internal",
+    "ghcr.io/cross-seed/cross-seed": "internal",
+    "ghcr.io/stuffanthings/qbit_manage": "internal",
+}
+
 # Trivy's severity (the distribution's rating when it has one) mapped into GitHub's
 # security-severity bands: over 9.0 critical, 7.0 to 8.9 high, 4.0 to 6.9 medium
 SEVERITY = {"CRITICAL": "9.5", "HIGH": "8.0", "MEDIUM": "5.5", "LOW": "2.0"}
 
 image, path, compose = sys.argv[1], sys.argv[2], sys.argv[3]
 report = json.load(open(path))
+
+name = image.split(":")[0]
+if name not in EXPOSURE:
+    sys.exit(f"{name}: no exposure tier, add it to EXPOSURE in {sys.argv[0]}")
+tier = EXPOSURE[name]
 
 line = 1
 with open(compose) as f:
@@ -35,23 +71,24 @@ for target in report.get("Results") or []:
         vid = v["VulnerabilityID"]
         url = v.get("PrimaryURL") or f"https://avd.aquasec.com/nvd/{vid.lower()}"
         severity = SEVERITY.get(v.get("Severity", ""), "")
+        rule_id = f"{tier}/{vid}"
         rule = {
-            "id": vid,
+            "id": rule_id,
             "shortDescription": {"text": v.get("Title") or vid},
             "helpUri": url,
             "help": {"text": url, "markdown": f"[{vid}]({url})"},
-            "properties": {"tags": ["security", "trivy", "docker"]},
+            "properties": {"tags": ["security", "trivy", "docker", f"exposure-{tier}"]},
         }
         if severity:
             rule["properties"]["security-severity"] = severity
-        rules[vid] = rule
+        rules[rule_id] = rule
         pkg = v.get("PkgName", "?")
         where = v.get("PkgPath") or target.get("Target", "")
         # OS packages: the distribution, not its release, so a base image bump keeps them
         place = target.get("Type", "") if target.get("Class") == "os-pkgs" else where
         results.append(
             {
-                "ruleId": vid,
+                "ruleId": rule_id,
                 "level": "error" if v.get("Severity") == "CRITICAL" else "warning",
                 "message": {
                     "text": f"{image}: {pkg} {v.get('InstalledVersion', '?')}, "
@@ -94,4 +131,4 @@ json.dump(
     indent=1,
 )
 # Counts only, for the run log (which is public)
-print(f"{image}: {len(results)} findings", file=sys.stderr)
+print(f"{image} ({tier}): {len(results)} findings", file=sys.stderr)
