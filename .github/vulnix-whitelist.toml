@@ -98,6 +98,10 @@ comment = "Fixed in 5.40.5 and 5.42.3, the CPE covers everything below 5.43.10"
 cve = ["CVE-2025-25469"]
 comment = "git-master before 2025-01-13, fixed before the 8.0 release"
 
+["jq"]
+cve = ["CVE-2026-44777"]
+comment = "Affects 1.8.2rc1 and earlier, fixed in 1.8.2"
+
 # Not reachable here
 
 ["cjson"]
@@ -107,3 +111,22 @@ comment = "32-bit platforms only, every host is x86_64"
 ["gcc"]
 cve = ["CVE-2023-4039"]
 comment = "aarch64 -fstack-protector only, every host is x86_64"
+
+["gimp"]
+cve = ["CVE-2025-8672"]
+comment = "macOS bundle only (Python interpreter inheriting TCC permissions)"
+
+["sqlite"]
+cve = ["CVE-2026-119586"]
+comment = "sqlite3 shell's .recover on an untrusted database; the hosts only use the library"
+
+# Development tools, only hit by feeding them crafted input (an ELF or XCOFF object, a
+# grammar). Not in the servers' real closures (nix why-depends), runtime-drvs.py
+# over-approximates there.
+["binutils"]
+cve = ["CVE-2025-69649", "CVE-2025-69650", "CVE-2025-69651", "CVE-2025-69652", "CVE-2026-6846"]
+comment = "readelf on a crafted ELF, ld on a crafted XCOFF object"
+
+["bison"]
+cve = ["CVE-2026-56389", "CVE-2026-56390"]
+comment = "Directives of an untrusted grammar file (%define tool.xsltproc, %output)"
