@@ -107,13 +107,6 @@ autobrr.@domain@ {
   reverse_proxy localhost:@autobrr_port@
 }
 
-# Shelfarr
-shelfarr.@domain@ {
-  import public_cert shelfarr.@domain@
-  import authelia
-  reverse_proxy localhost:@shelfarr_port@
-}
-
 # Audiobookshelf (has its own auth)
 audiobooks.@domain@ {
   import public_cert audiobooks.@domain@

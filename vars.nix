@@ -65,7 +65,6 @@
     bazarr.port = 6767;
     cleanuparr.port = 11011;
     autobrr.port = 7474;
-    shelfarr.port = 5056;
     audiobookshelf.port = 13378;
   };
 

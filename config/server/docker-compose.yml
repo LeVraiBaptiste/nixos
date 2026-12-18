@@ -309,22 +309,6 @@ services:
       - @c411_check@:/scripts/c411-check.sh:ro
     restart: unless-stopped
 
-  shelfarr:
-    image: ghcr.io/pedro-revez-silva/shelfarr:latest
-    network_mode: host
-    environment:
-      PUID: "1000"
-      PGID: "1000"
-      HTTP_PORT: "@shelfarr_port@"
-      SOLID_QUEUE_IN_PUMA: "1"
-      TZ: @timezone@
-    volumes:
-      - /srv/shelfarr:/rails/storage
-      - /srv/media/audiobooks:/audiobooks
-      - /srv/media/ebooks:/ebooks
-      - /srv/media/downloads:/downloads
-    restart: unless-stopped
-
   audiobookshelf:
     image: ghcr.io/advplyr/audiobookshelf:latest
     network_mode: host

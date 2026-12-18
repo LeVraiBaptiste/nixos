@@ -98,7 +98,6 @@ sequenceDiagram
 | `bazarr`     | Bazarr         | Authelia                   |
 | `cleanuparr` | Cleanuparr     | Authelia                   |
 | `autobrr`    | autobrr        | Authelia                   |
-| `shelfarr`   | Shelfarr       | Authelia                   |
 | `grafana`    | Grafana        | Authelia (signs in the same user) |
 
 Adding a subdomain means touching both sides: `serverSubdomains` in `edge.nix` and a
@@ -201,7 +200,7 @@ with the committed placeholders (`private/example/`) fails an assertion.
   authelia/data/        sessions, storage (users file comes from /run/secrets)
   jellyfin/config/
   filebrowser/{data,database,config}/
-  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  autobrr/  shelfarr/  qbit_manage/
+  gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  autobrr/  qbit_manage/
   audiobookshelf/{config,metadata}/
   media/
     downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/  autobrr/
