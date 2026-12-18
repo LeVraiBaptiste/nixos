@@ -16,7 +16,12 @@ comment = "Jenkins Git plugin, not git"
 cve = ["CVE-2024-23749", "CVE-2024-25003", "CVE-2024-25004", "CVE-2023-48795"]
 comment = "KiTTY (Windows PuTTY fork), not the kitty terminal"
 
-# Matching is case-sensitive: nixpkgs names the package ShellCheck
+# Matching is case-sensitive, and nixpkgs has both: the shellcheck binary package and
+# the ShellCheck Haskell library it is built from
+["shellcheck"]
+cve = ["CVE-2021-28794"]
+comment = "vscode-shellcheck extension, not shellcheck"
+
 ["ShellCheck"]
 cve = ["CVE-2021-28794"]
 comment = "vscode-shellcheck extension, not shellcheck"
