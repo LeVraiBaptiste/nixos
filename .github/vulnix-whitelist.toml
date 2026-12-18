@@ -16,7 +16,8 @@ comment = "Jenkins Git plugin, not git"
 cve = ["CVE-2024-23749", "CVE-2024-25003", "CVE-2024-25004", "CVE-2023-48795"]
 comment = "KiTTY (Windows PuTTY fork), not the kitty terminal"
 
-["shellcheck"]
+# Matching is case-sensitive: nixpkgs names the package ShellCheck
+["ShellCheck"]
 cve = ["CVE-2021-28794"]
 comment = "vscode-shellcheck extension, not shellcheck"
 
@@ -41,8 +42,8 @@ cve = ["CVE-2021-26720"]
 comment = "Debian-only avahi-daemon-check-dns.sh script, not shipped by nixpkgs"
 
 ["zlib"]
-cve = ["CVE-2026-27820"]
-comment = "Ruby zlib gem (Zlib::GzipReader), not the zlib C library"
+cve = ["CVE-2026-27820", "CVE-2023-6992"]
+comment = "Ruby zlib gem (Zlib::GzipReader) and Cloudflare's zlib fork, not the zlib C library"
 
 ["terraform"]
 cve = ["CVE-2021-36230"]
@@ -61,6 +62,22 @@ comment = "Fixed in LAPACK 3.10.1"
 ["cups"]
 cve = ["CVE-2022-26691"]
 comment = "Fixed in CUPS 2.4.2"
+
+["ninja"]
+cve = ["CVE-2021-4336"]
+comment = "ITRS monitor-ninja, not the ninja build system"
+
+["ada"]
+cve = ["CVE-2024-9410"]
+comment = "Ada.cx's Sentry configuration, not the ada URL parser"
+
+["malcontent"]
+cve = ["CVE-2026-24845", "CVE-2026-28407"]
+comment = "chainguard-dev/malcontent (malware scanner), not GNOME parental controls"
+
+["grafana"]
+cve = ["CVE-2023-34111"]
+comment = "GitHub workflow of taosdata/grafanaplugin, not Grafana"
 
 # NVD ranges wider than the advisory: the text says these versions are fixed.
 
