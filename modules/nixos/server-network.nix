@@ -18,6 +18,11 @@ let
   };
 in
 {
+  # No OpenVPN plugin on the server (network.nix adds it for the workstations): built with
+  # its GNOME editor, it brought GTK, GStreamer, ffmpeg and avahi into a headless system,
+  # along with their CVEs. The VPN runs in gluetun.
+  networking.networkmanager.plugins = lib.mkForce [ ];
+
   networking.networkmanager.ensureProfiles = {
     environmentFiles = [ config.sops.templates."wifi.env".path ];
     profiles.wifi = {
