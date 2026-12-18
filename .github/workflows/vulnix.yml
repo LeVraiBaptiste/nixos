@@ -52,7 +52,11 @@ jobs:
           $ok || { echo "vulnix failed 3 times"; exit 1; }
           # Keep what is installed, not the compilers and build tools
           python3 scripts/ci/runtime-drvs.py "$drv" > "$out/runtime.txt"
-          python3 scripts/ci/vulnix-sarif.py ${{ matrix.host }} "$out/vulnix.json" "$out/runtime.txt" \
+          # Workstations: high and critical only, their desktop apps bring hundreds of
+          # medium and low ones. The servers keep everything.
+          case ${{ matrix.host }} in desktop | laptop) filter=(--min-cvss 7) ;; *) filter=() ;; esac
+          python3 scripts/ci/vulnix-sarif.py "${filter[@]}" ${{ matrix.host }} \
+            "$out/vulnix.json" "$out/runtime.txt" \
             > vulnix.sarif
 
       # One category per host: each upload replaces that host's previous results, and the
