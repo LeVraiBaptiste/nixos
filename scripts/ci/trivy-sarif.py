@@ -11,6 +11,9 @@ only gets counts.
 import json
 import sys
 
+# Rules are tagged docker (vulnix-sarif.py tags nixos) to tell both apart in the Security
+# tab, along with tool:trivy / tool:vulnix.
+
 # Trivy's severity (the distribution's rating when it has one) mapped into GitHub's
 # security-severity bands: over 9.0 critical, 7.0 to 8.9 high, 4.0 to 6.9 medium
 SEVERITY = {"CRITICAL": "9.5", "HIGH": "8.0", "MEDIUM": "5.5", "LOW": "2.0"}
@@ -37,7 +40,7 @@ for target in report.get("Results") or []:
             "shortDescription": {"text": v.get("Title") or vid},
             "helpUri": url,
             "help": {"text": url, "markdown": f"[{vid}]({url})"},
-            "properties": {"tags": ["security", "trivy"]},
+            "properties": {"tags": ["security", "trivy", "docker"]},
         }
         if severity:
             rule["properties"]["security-severity"] = severity

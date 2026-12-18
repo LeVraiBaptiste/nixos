@@ -105,7 +105,7 @@ for f in findings:
             "helpUri": url,
             "help": {"text": url, "markdown": f"[{cve}]({url}) on NVD"},
             # Shown as critical/high/medium/low; 0 means unknown
-            "properties": {"tags": ["security", "vulnix"], "security-severity": str(score or "")},
+            "properties": {"tags": ["security", "vulnix", "nixos"], "security-severity": str(score or "")},
         }
         results.append(
             {
