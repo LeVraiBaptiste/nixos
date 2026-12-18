@@ -22,7 +22,7 @@ server (SSD) ──▶ server:/mnt/raid/backups/server     nightly backup 03:00,
 arr apps' `MediaCover/`, logs. The system itself is this repository.
 
 The containers holding SQLite databases are stopped for each snapshot (about a minute,
-twice a night), except caddy, gluetun and flaresolverr. Only the ones that were running
+twice a night), except caddy, gluetun and byparr. Only the ones that were running
 are restarted, even when the backup fails.
 
 The local copy also holds the server's identity: its SSH host keys (the ed25519 one is

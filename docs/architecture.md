@@ -122,7 +122,7 @@ flowchart LR
     media --> own
 ```
 
-Most containers use host networking. qBittorrent, Prowlarr and FlareSolverr use
+Most containers use host networking. qBittorrent, Prowlarr and Byparr use
 `network_mode: service:gluetun` instead, so their only way out is gluetun's ProtonVPN
 tunnel (if it drops, they lose the internet rather than leaking). Home Assistant reaches
 Thread devices through an OpenThread border router (Sonoff dongle) and Matter ones

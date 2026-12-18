@@ -151,13 +151,21 @@ services:
       - /srv/media:/media
     restart: unless-stopped
 
-  flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
+  # Cloudflare challenges for Prowlarr's public indexers (its "FlareSolverr" indexer
+  # proxy, http://localhost:8191/). Byparr speaks the same API with a patched Firefox;
+  # FlareSolverr's image had gone months without a release, its Chromium with it.
+  byparr:
+    image: ghcr.io/thephaseless/byparr:latest
     network_mode: "service:gluetun"
     depends_on:
       - gluetun
     environment:
       TZ: @timezone@
+    # The browser writes a lot: keep it in RAM. Not over /cache, which holds the browser
+    # baked into the image.
+    shm_size: 1gb
+    tmpfs:
+      - /tmp:exec,mode=1777,size=1G
     restart: unless-stopped
 
   prowlarr:

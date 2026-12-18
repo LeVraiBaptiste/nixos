@@ -7,7 +7,7 @@ let
   dependents = [
     "qbittorrent"
     "prowlarr"
-    "flaresolverr"
+    "byparr"
   ];
 
   watchdog = pkgs.writeShellApplication {

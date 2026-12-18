@@ -18,7 +18,7 @@ let
   keepRunning = [
     "caddy"
     "gluetun"
-    "flaresolverr"
+    "byparr"
   ];
   # The SQLite databases (Home Assistant, the arr apps, Jellyfin, Authelia...) are only
   # consistent at rest: each job stops the containers for its snapshot (about a minute),
