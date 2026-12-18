@@ -85,7 +85,7 @@ internet through ProtonVPN.
 flowchart LR
     in["Nebula / LAN"] --> caddy["Caddy"]
 
-    caddy --> own["<b>Own login</b><br/>Home Assistant<br/>Jellyfin · Audiobookshelf"]
+    caddy --> own["<b>Own login</b><br/>Home Assistant<br/>Jellyfin"]
     caddy -- "forward_auth" --> sso["<b>Behind Authelia</b><br/>*arr apps · FileBrowser<br/>autobrr · Grafana"]
 
     sso --> dl["<b>Download stack</b><br/>qBittorrent · Prowlarr<br/>(gluetun namespace)"]

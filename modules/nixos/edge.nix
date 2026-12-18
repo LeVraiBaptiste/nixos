@@ -24,7 +24,6 @@ let
     "bazarr"
     "cleanuparr"
     "autobrr"
-    "audiobooks"
     "grafana"
   ];
 

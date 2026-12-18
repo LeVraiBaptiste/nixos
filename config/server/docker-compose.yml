@@ -308,15 +308,3 @@ services:
       - /srv/autobrr:/config
       - @c411_check@:/scripts/c411-check.sh:ro
     restart: unless-stopped
-
-  audiobookshelf:
-    image: ghcr.io/advplyr/audiobookshelf:latest
-    network_mode: host
-    environment:
-      PORT: "@audiobookshelf_port@"
-      TZ: @timezone@
-    volumes:
-      - /srv/audiobookshelf/config:/config
-      - /srv/audiobookshelf/metadata:/metadata
-      - /srv/media/audiobooks:/audiobooks
-    restart: unless-stopped

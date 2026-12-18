@@ -89,7 +89,6 @@ sequenceDiagram
 | `auth`       | Authelia       | portal itself              |
 | `assistant`  | Home Assistant | own login (also plain HTTP on the LAN, for the Android app) |
 | `medias`     | Jellyfin       | own login                  |
-| `audiobooks` | Audiobookshelf | own login                  |
 | `files`      | FileBrowser    | Authelia                   |
 | `torrents`   | qBittorrent    | Authelia                   |
 | `prowlarr`   | Prowlarr       | Authelia                   |
@@ -110,7 +109,7 @@ block in the server's Caddyfile. Apps hosted on `remote` itself just add their o
 flowchart LR
     in["Nebula / LAN"] --> caddy["Caddy"]
 
-    caddy --> own["<b>Own login</b><br/>Home Assistant<br/>Jellyfin · Audiobookshelf"]
+    caddy --> own["<b>Own login</b><br/>Home Assistant<br/>Jellyfin"]
     own -.- thread["OTBR + Matter server"]
     caddy -- "forward_auth" --> sso["<b>Behind Authelia</b><br/>*arr apps · FileBrowser<br/>autobrr · Grafana"]
 
@@ -201,7 +200,6 @@ with the committed placeholders (`private/example/`) fails an assertion.
   jellyfin/config/
   filebrowser/{data,database,config}/
   gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  autobrr/  qbit_manage/
-  audiobookshelf/{config,metadata}/
   media/
     downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/  autobrr/
 ```

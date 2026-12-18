@@ -1,6 +1,6 @@
 {
   # Admin API on a socket inside the container (a tmpfs, see docker-compose.yml), not on
-  # 127.0.0.1: the host-network apps exposed without Authelia (Jellyfin, Audiobookshelf,
+  # 127.0.0.1: the host-network apps exposed without Authelia (Jellyfin,
   # Home Assistant) share that loopback, one compromised could load a config without
   # forward_auth. `docker exec … caddy reload` reads this address from the Caddyfile.
   admin unix//run/caddy/admin.sock
@@ -105,12 +105,6 @@ autobrr.@domain@ {
   import public_cert autobrr.@domain@
   import authelia
   reverse_proxy localhost:@autobrr_port@
-}
-
-# Audiobookshelf (has its own auth)
-audiobooks.@domain@ {
-  import public_cert audiobooks.@domain@
-  reverse_proxy localhost:@audiobookshelf_port@
 }
 
 # Grafana (signs the Authelia user in through the Remote-User header), on a socket only

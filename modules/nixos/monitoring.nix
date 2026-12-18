@@ -1161,7 +1161,7 @@ in
     settings = {
       server = {
         # A socket, not 127.0.0.1: the host-network apps exposed without Authelia
-        # (Jellyfin, Audiobookshelf, Home Assistant) share that loopback, one compromised
+        # (Jellyfin, Home Assistant) share that loopback, one compromised
         # could send Remote-User itself. Only the Caddy container mounts /run/grafana.
         protocol = "socket";
         socket = "/run/grafana/grafana.sock";

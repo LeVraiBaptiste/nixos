@@ -149,8 +149,6 @@
     "d /srv/media/autobrr 0755 1000 1000 -"
     "d /srv/qbit_manage 0755 1000 1000 -"
     "d /srv/media/ebooks 0755 1000 1000 -"
-    "d /srv/audiobookshelf/config 0755 1000 1000 -"
-    "d /srv/audiobookshelf/metadata 0755 1000 1000 -"
     "d /srv/media/audiobooks 0755 1000 1000 -"
   ];
 
@@ -213,7 +211,6 @@
       qbit_manage_config = pkgs.replaceVars ../../config/server/qbit-manage/config.yml {
         qbittorrent_port = toString vars.services.qbittorrent.port;
       };
-      audiobookshelf_port = toString vars.services.audiobookshelf.port;
       # Mounted by their store path, not from /etc/docker-compose: a change then changes
       # docker-compose.yml, and `up -d` recreates only caddy or authelia
       caddyfile = pkgs.replaceVars ../../config/server/Caddyfile {
@@ -231,7 +228,6 @@
         bazarr_port = toString vars.services.bazarr.port;
         cleanuparr_port = toString vars.services.cleanuparr.port;
         autobrr_port = toString vars.services.autobrr.port;
-        audiobookshelf_port = toString vars.services.audiobookshelf.port;
         caddy_admin_port = toString vars.monitoring.ports.caddy;
       };
       authelia_config = pkgs.replaceVars ../../config/server/authelia/configuration.yml {

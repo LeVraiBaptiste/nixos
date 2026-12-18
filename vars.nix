@@ -65,7 +65,6 @@
     bazarr.port = 6767;
     cleanuparr.port = 11011;
     autobrr.port = 7474;
-    audiobookshelf.port = 13378;
   };
 
   # Prometheus and its exporters, all on 127.0.0.1 (modules/nixos/monitoring.nix)

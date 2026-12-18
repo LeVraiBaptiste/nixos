@@ -22,7 +22,7 @@ Always rebuild through `scripts/rebuild.sh` (fish alias `rebuild`): it decrypts 
 - `hosts/` - Host-specific configurations (each host is a directory with `default.nix` + `hardware-configuration.nix`)
     - `desktop/` - Desktop: nvidia, Steam, dictation server (Whisper) + ollama, OBS, DaVinci Resolve, gamepad-desktop, weekly restic prune
     - `laptop/` - Laptop: lighter config (Intel graphics, no nvidia), dictation client using the desktop's server, sshfs
-    - `server/` - Home server (Dell T330): docker-compose services (Home Assistant + Thread/Matter, Jellyfin, Audiobookshelf, Authelia, media stack behind gluetun), Prometheus/Loki/Grafana, nightly restic backups
+    - `server/` - Home server (Dell T330): docker-compose services (Home Assistant + Thread/Matter, Jellyfin, Authelia, media stack behind gluetun), Prometheus/Loki/Grafana, nightly restic backups
     - `remote/` - Public-facing gateway: Nebula lighthouse + relay, native Caddy ingress (`modules/nixos/edge.nix`), append-only restic repository, uses disko
 - `modules/` - Modular components:
     - `nixos/` - System-level NixOS modules: workstation (boot, network, bluetooth, gnome, audio, printing, nvidia, intel-graphics, steam, browsers, dictation, obs, ollama, torrent-mode-gnome, ...), server (docker-compose, server-network, monitoring, logging, gluetun-watchdog, torrent-mode-server, backup-client), remote (edge, edge-certs, backup-repo), shared (nix, nebula, ssh, locale)
