@@ -33,9 +33,9 @@ Always rebuild through `scripts/rebuild.sh` (fish alias `rebuild`): it decrypts 
     - `gnome-torrent-mode/` - GNOME Shell extension (quick settings toggle for the server's torrent profiles)
     - `server/` - Server docker-compose, Caddyfile and app configs (Authelia, autobrr, qbit-manage, Jellyfin branding)
 - `scripts/` - Shell/Python scripts (rebuild, dictation and Whisper, Nebula certificates, IPMI fan control, orca-ide bump, server SSD migration)
-    - `ci/` - Helpers for the GitHub workflows (`eval-host.sh` evaluates a host with the placeholder values, `check-sops-encrypted.sh`, `closure-diff.py` for the flake.lock PRs, `runtime-drvs.py` + `vulnix-sarif.py` for vulnix)
+    - `ci/` - Helpers for the GitHub workflows (`eval-host.sh` evaluates a host with the placeholder values, `check-sops-encrypted.sh`, `closure-diff.py` for the flake.lock PRs, `runtime-drvs.py` + `vulnix-sarif.py` for vulnix, `trivy-sarif.py` for trivy)
     - `check-private-leaks.sh` - pre-commit hook (`.githooks/`), refuses staged values from `private/vars.yaml`
-- `.github/workflows/` - `ci.yml` (nixfmt/statix/deadnix, gitleaks, sops check, eval), `update.yml` (weekly flake.lock + orca-ide PRs), `vulnix.yml` (weekly CVE scan to code scanning alerts, never in the public logs)
+- `.github/workflows/` - `ci.yml` (nixfmt/statix/deadnix, gitleaks, sops check, eval), `update.yml` (weekly flake.lock + orca-ide PRs), `vulnix.yml` (weekly CVE scan to code scanning alerts, never in the public logs), `trivy.yml` (same for the server's container images)
 - `models/` - Whisper model files (ggml-base, ggml-medium, ggml-large-v3-turbo)
 - `overlays/` - Nix overlays (orca-ide)
 - `docs/` - Documentation (architecture, backups, disaster recovery, nebula setup, secrets)

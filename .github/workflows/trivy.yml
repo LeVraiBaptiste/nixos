@@ -1,0 +1,73 @@
+name: trivy
+
+on:
+  schedule:
+    - cron: "30 6 * * 1" # Monday 06:30 UTC, after vulnix
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The server's container images (config/server/docker-compose.yml), which vulnix doesn't
+# see. Like vulnix, findings go to code scanning only: the repository is public, and so
+# are its run logs, step summaries and artifacts. The log shows counts.
+# Only high and critical vulnerabilities with a fix: the others can't be acted on, the
+# images are rebuilt upstream (pulled weekly by docker-compose-update.service).
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: list
+        # Not a YAML parser: the compose file holds @placeholders@ that aren't valid YAML
+        run: |
+          images=$(grep -E '^\s+image:' config/server/docker-compose.yml |
+            awk '{print $2}' | tr -d "\"'" | sort -u | jq -Rnc '[inputs]')
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      # Registries and the vulnerability database rate-limit anonymous pulls
+      max-parallel: 5
+      matrix:
+        image: ${{ fromJSON(needs.images.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: scan
+        name: Scan ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          # Trivy from the locked nixpkgs, not aquasecurity's action: pinned and reviewed
+          nix build --inputs-from . nixpkgs#trivy -o "$RUNNER_TEMP/trivy"
+          for _ in 1 2 3; do
+            rc=0
+            "$RUNNER_TEMP/trivy/bin/trivy" image --quiet --scanners vuln \
+              --severity HIGH,CRITICAL --ignore-unfixed \
+              --format json --output "$RUNNER_TEMP/trivy.json" "$IMAGE" || rc=$?
+            [ "$rc" -eq 0 ] && break
+            echo "trivy failed (rc=$rc), retrying"; sleep 60
+          done
+          # No upload on failure: the image's open alerts stay as they are
+          [ "$rc" -eq 0 ] || { echo "trivy failed 3 times"; exit 1; }
+          python3 scripts/ci/trivy-sarif.py "$IMAGE" "$RUNNER_TEMP/trivy.json" \
+            config/server/docker-compose.yml > trivy.sarif
+          # One category per image, tag left out so that a tag change keeps the alerts
+          echo "category=trivy-$(sed 's/:.*//; s/[^A-Za-z0-9]/-/g' <<< "$IMAGE")" >> "$GITHUB_OUTPUT"
+
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy.sarif
+          category: ${{ steps.scan.outputs.category }}

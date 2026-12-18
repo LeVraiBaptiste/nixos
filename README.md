@@ -178,6 +178,7 @@ see `scripts/ci/eval-host.sh`), and nothing is built.
 | [`ci.yml`](.github/workflows/ci.yml) | push, PR | nixfmt, statix, deadnix; gitleaks over the whole history; sops files really encrypted; every host evaluates |
 | [`update.yml`](.github/workflows/update.yml) | weekly | PR updating `flake.lock`, with the package changes per host; PR bumping `orca-ide` with nix-update |
 | [`vulnix.yml`](.github/workflows/vulnix.yml) | weekly | vulnix scan of every host's runtime closure, findings in code scanning (Security tab, visible with write access only: the repo is public) |
+| [`trivy.yml`](.github/workflows/trivy.yml) | weekly | Trivy scan of the server's container images (`config/server/docker-compose.yml`), high and critical with a fix, to code scanning the same way |
 
 Dependabot keeps the actions up to date.
 
