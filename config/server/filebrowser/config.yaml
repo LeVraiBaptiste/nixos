@@ -18,6 +18,9 @@ server:
   # docker-compose.yml). Not a tmpfs either: big archives would fill the RAM. Outside
   # /srv, so not backed up.
   cacheDir: /cache
+  # GB, default 20: a remux alone goes past that, a shared film folder could not be
+  # downloaded as one archive
+  maxArchiveSize: 100
   sources:
     # The library (films, series, books, downloads): browsable and shareable, never
     # modified from here, Sonarr/Radarr/qBittorrent own these files
