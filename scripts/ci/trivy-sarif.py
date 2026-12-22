@@ -17,7 +17,7 @@ import sys
 # Exposure of each image, also a tag (exposure-<tier>), to filter the Security tab with
 # tag:exposure-internet first:
 #   internet  reads untrusted input from the internet without a login: the public sites
-#             (Caddy, Authelia, Home Assistant, Jellyfin), the BitTorrent peers
+#             (Caddy, Authelia, Home Assistant, Jellyfin, FileBrowser's share links), the BitTorrent peers
 #             (qBittorrent) and the pages of the indexers (Byparr's browser)
 #   authelia  web UI only reachable after Authelia (password + TOTP)
 #   internal  no web UI published (VPN, Thread/Matter, background jobs)
@@ -29,9 +29,9 @@ EXPOSURE = {
     "authelia/authelia": "internet",
     "ghcr.io/home-assistant/home-assistant": "internet",
     "jellyfin/jellyfin": "internet",
+    "gtstef/filebrowser": "internet",
     "lscr.io/linuxserver/qbittorrent": "internet",
     "ghcr.io/thephaseless/byparr": "internet",
-    "filebrowser/filebrowser": "authelia",
     "lscr.io/linuxserver/prowlarr": "authelia",
     "lscr.io/linuxserver/sonarr": "authelia",
     "lscr.io/linuxserver/radarr": "authelia",

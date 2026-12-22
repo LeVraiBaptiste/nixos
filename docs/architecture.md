@@ -89,7 +89,7 @@ sequenceDiagram
 | `auth`       | Authelia       | portal itself              |
 | `assistant`  | Home Assistant | own login (also plain HTTP on the LAN, for the Android app) |
 | `medias`     | Jellyfin       | own login                  |
-| `files`      | FileBrowser    | Authelia                   |
+| `files`      | FileBrowser Quantum | Authelia; share links (`/public/`) open, each with its code and expiration |
 | `torrents`   | qBittorrent    | Authelia                   |
 | `prowlarr`   | Prowlarr       | Authelia                   |
 | `sonarr`     | Sonarr         | Authelia                   |
@@ -198,7 +198,8 @@ with the committed placeholders (`private/example/`) fails an assertion.
   caddy/data/           internal CA, state
   authelia/data/        sessions, storage (users file comes from /run/secrets)
   jellyfin/config/
-  filebrowser/{data,database,config}/
+  filebrowser/data/     files shared through FileBrowser (it also shows media/, read-only)
+  filebrowser/state/    FileBrowser's database (its cache is on the RAID, /mnt/raid/cache/filebrowser)
   gluetun/  qbittorrent/  prowlarr/  sonarr/  radarr/  bazarr/  cleanuparr/  cross-seed/  autobrr/  qbit_manage/
   media/
     downloads/  tv/  movies/  ebooks/  audiobooks/  cross-seed/  autobrr/

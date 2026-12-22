@@ -53,6 +53,8 @@ services:
       - /srv/caddy/certs:/certs:ro
       # Grafana's socket (modules/nixos/monitoring.nix)
       - /run/grafana:/run/grafana
+      # FileBrowser's socket (config/server/filebrowser/config.yaml)
+      - /run/filebrowser:/run/filebrowser
     # Admin socket (Caddyfile): fresh on each start, no stale socket left behind
     tmpfs:
       - /run/caddy
@@ -68,16 +70,28 @@ services:
       TZ: @timezone@
     restart: unless-stopped
 
+  # FileBrowser Quantum (config/server/filebrowser/config.yaml): file manager behind
+  # Authelia, plus share links (code + expiration) open to anyone under /public/.
+  # 2-stable: minor and security releases, not a v3 with a new config layout.
   filebrowser:
-    image: filebrowser/filebrowser:latest
-    network_mode: host
-    command: --port @filebrowser_port@
+    image: gtstef/filebrowser:2-stable
+    # Served on a socket only (config.yaml), it needs no network at all
+    network_mode: none
     volumes:
-      - /srv/filebrowser/data:/srv
-      - /srv/filebrowser/database:/database
-      - /srv/filebrowser/config:/config
+      - @filebrowser_config@:/config/config.yaml:ro
+      # Database (SSD, backed up)
+      - /srv/filebrowser/state:/home/filebrowser/data
+      # Cache (RAID): thumbnails, archives, index of the media
+      - /mnt/raid/cache/filebrowser:/cache
+      - /run/filebrowser:/run/filebrowser
+      - /srv/media:/srv/media:ro
+      - /srv/filebrowser/data:/srv/files
     environment:
       TZ: @timezone@
+      FILEBROWSER_CONFIG: /config/config.yaml
+    # The image's check calls localhost:80, there is no port here
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "--unix-socket", "/run/filebrowser/filebrowser.sock", "http://localhost/health"]
     restart: unless-stopped
 
   authelia:

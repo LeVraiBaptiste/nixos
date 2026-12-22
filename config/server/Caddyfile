@@ -47,11 +47,25 @@ medias.@domain@ {
   reverse_proxy localhost:@jellyfin_port@
 }
 
-# FileBrowser
+# FileBrowser Quantum, on a socket only this container mounts
+# (config/server/filebrowser/config.yaml)
 files.@domain@ {
   import public_cert files.@domain@
-  import authelia
-  reverse_proxy localhost:@filebrowser_port@
+
+  # Share links: page, assets and API all live under /public/, without Authelia. The
+  # app checks each share's code and expiration itself; nothing there answers without a
+  # share hash. Remote-* stripped: only forward_auth may set them.
+  @shares path /public/*
+  handle @shares {
+    request_header -Remote-User
+    request_header -Remote-Groups
+    reverse_proxy unix//run/filebrowser/filebrowser.sock
+  }
+
+  handle {
+    import authelia
+    reverse_proxy unix//run/filebrowser/filebrowser.sock
+  }
 }
 
 # qBittorrent

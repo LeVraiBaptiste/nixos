@@ -1,0 +1,56 @@
+# FileBrowser Quantum (https://filebrowserquantum.com), mounted read-only from the Nix
+# store: changes made from the settings page that live in this file are not kept.
+http:
+  # A socket, not a port: the host-network apps exposed without Authelia (Jellyfin,
+  # Home Assistant) share the host's loopback, one compromised could send Remote-User
+  # itself. Only the Caddy container mounts /run/filebrowser.
+  socket: /run/filebrowser/filebrowser.sock
+  # Client IP from Caddy's X-Forwarded-For (share password rate limiting, logs), trusted
+  # only from root peers: Caddy runs as root in its container
+  trustProxyHeaders: true
+  unixSocketTrustedUIDs: [0]
+  # Base of the share links
+  externalUrl: https://files.@domain@
+
+server:
+  # Thumbnails, archives being built, search index: all derived from the media, so on
+  # the RAID next to them, never on the SSD (/mnt/raid/cache/filebrowser, see
+  # docker-compose.yml). Not a tmpfs either: big archives would fill the RAM. Outside
+  # /srv, so not backed up.
+  cacheDir: /cache
+  sources:
+    # The library (films, series, books, downloads): browsable and shareable, never
+    # modified from here, Sonarr/Radarr/qBittorrent own these files
+    - path: /srv/media
+      name: media
+      config:
+        defaultEnabled: true
+        readOnly: true
+    # Personal files (photos, music, anything to share): read-write
+    - path: /srv/files
+      name: files
+      config:
+        defaultEnabled: true
+        defaultPermissions:
+          view: true
+          download: true
+          create: true
+          modify: true
+          delete: true
+
+userDefaults:
+  account:
+    permissions:
+      share: true
+
+auth:
+  methods:
+    # Authelia only (password + TOTP), through the Remote-User header set by Caddy's
+    # forward_auth. Users are created on their first visit; the admins group is admin.
+    password:
+      enabled: false
+    proxy:
+      enabled: true
+      header: Remote-User
+      groupsClaim: Remote-Groups
+      adminGroup: admins

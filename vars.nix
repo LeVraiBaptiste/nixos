@@ -56,7 +56,6 @@
     otbr.webPort = 8082; # not its default 8080, taken by qBittorrent
     matter.port = 5580;
     jellyfin.port = 8096;
-    filebrowser.port = 8090;
     authelia.port = 9091;
     qbittorrent.port = 8080;
     prowlarr.port = 9696;

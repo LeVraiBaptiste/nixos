@@ -123,9 +123,12 @@
 
   # Service directories
   systemd.tmpfiles.rules = [
+    # FileBrowser: shared files (data), database (state), cache on the RAID, socket for Caddy
     "d /srv/filebrowser/data 0755 1000 1000 -"
-    "d /srv/filebrowser/database 0755 1000 1000 -"
-    "d /srv/filebrowser/config 0755 1000 1000 -"
+    "d /srv/filebrowser/state 0755 1000 1000 -"
+    "d /mnt/raid/cache 0755 root root -"
+    "d /mnt/raid/cache/filebrowser 0755 1000 1000 -"
+    "d /run/filebrowser 0750 1000 1000 -"
     "d /srv/authelia/data 0755 root root -"
     # matterjs-server runs as node (1000)
     "d /srv/matter 0755 1000 1000 -"
@@ -187,7 +190,9 @@
   homelab.compose.files = {
     "docker-compose.yml" = pkgs.replaceVars ../../config/server/docker-compose.yml {
       inherit (vars) timezone;
-      filebrowser_port = toString vars.services.filebrowser.port;
+      filebrowser_config = pkgs.replaceVars ../../config/server/filebrowser/config.yaml {
+        inherit (vars) domain;
+      };
       # Thread / Matter
       # By id: ttyUSBn numbering is not stable across replugs
       otbr_rcp_device = "/dev/serial/by-id/usb-Itead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_V2_0a6a568b8311f011a1023007773d9da9-if00-port0";
@@ -219,7 +224,6 @@
         authelia_port = toString vars.services.authelia.port;
         ha_port = toString vars.services.homeassistant.port;
         jellyfin_port = toString vars.services.jellyfin.port;
-        filebrowser_port = toString vars.services.filebrowser.port;
         # Arr stack
         qbittorrent_port = toString vars.services.qbittorrent.port;
         prowlarr_port = toString vars.services.prowlarr.port;
