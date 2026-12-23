@@ -63,6 +63,14 @@ leaked only if its passphrase could be too (then: new CA, re-enroll every host).
 
 Everything at home stops (Home Assistant, Thread, media, Authelia) until the restore.
 
+The public certificates depend on the Let's Encrypt account in `/srv/caddy/data`: the
+domain's CAA records (at OVH) only let that account issue (`accounturi`). Restoring `/srv`
+brings it back. If it is lost for good, Caddy registers a new account and every issuance
+fails: read the new one
+(`sudo sh -c 'cat /srv/caddy/data/caddy/acme/acme-v02*/users/*/*.json'`, `location`) and
+put it in both CAA records (`issue` and `issuewild`). The current certificates keep
+working meanwhile.
+
 ### SSD lost, RAID intact
 
 The OS, `/nix/store`, Docker and `/srv` are on the SSD (Kingston A400, motherboard SATA);
@@ -142,13 +150,14 @@ date: it only has to boot, the state comes from the local backup.
 No data is lost (the backups are a copy of the server), but everything from outside stops:
 public access to Home Assistant and Jellyfin, and the Nebula lighthouse and relay. Away
 from home, the laptop and the phone reach nothing; at home, use the LAN addresses
-(`192.168.1.x`) once the existing tunnels drop. The server's copy of the public
-certificates keeps LAN HTTPS working 30 to 60 days.
+(`192.168.1.x`) once the existing tunnels drop. LAN HTTPS keeps working: the server holds
+its certificates, it just cannot renew them (TLS-ALPN-01 goes through remote) until
+remote is back, which leaves 30 days or more.
 
 1. New server at OVH, NixOS installed with disko (`hosts/remote/disk-config.nix`).
 2. If its address changed: `remote.ipv4`, `ipv6`, gateways and MAC in `private/vars.yaml`,
    the DNS records at the registrar, the Nebula lighthouse address in Mobile Nebula.
-3. Its SSH host key: `vars.edgeCerts.remoteHostKey` (also pinned by the desktop's prune).
+3. Its SSH host key: `vars.sshHostKeys.remote` (also pinned by the desktop's prune).
 4. Nebula: new key and certificate for remote, first ([nebula-setup.md](nebula-setup.md)).
 5. `rebuild remote`, then `rebuild-all` (static host map, pinned host key).
 6. Backups: the repository starts empty; the next run (or `sudo systemctl start

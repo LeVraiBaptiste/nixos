@@ -56,7 +56,7 @@ Groups in use:
 
 | Group | Hosts | Gets |
 |-------|-------|------|
-| `lighthouse` | remote | the server's 443 (edge relay) |
+| `lighthouse` | remote | the server's 443 (TLS passthrough) |
 | `workstation` | desktop, laptop | SSH, the server's 443, dictation on the desktop (8080, 11434) |
 | `server` | server | nothing inbound on the others |
 | `phone` | phone | Orca on the desktop (6768) |

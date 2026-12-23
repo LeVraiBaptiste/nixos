@@ -50,7 +50,6 @@ services:
     volumes:
       - @caddyfile@:/etc/caddy/Caddyfile:ro
       - /srv/caddy/data:/data
-      - /srv/caddy/certs:/certs:ro
       # Grafana's socket (modules/nixos/monitoring.nix)
       - /run/grafana:/run/grafana
       # FileBrowser's socket (config/server/filebrowser/config.yaml)

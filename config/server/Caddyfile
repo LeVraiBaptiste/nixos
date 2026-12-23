@@ -8,14 +8,24 @@
   metrics {
     per_host
   }
-  servers {
-    trusted_proxies static @edge_ip@
+  # Public certificates: Let's Encrypt only, through TLS-ALPN-01. Port 443 reaches this
+  # Caddy from the internet (remote splices the TLS stream, modules/nixos/edge.nix),
+  # port 80 does not (remote answers it with a redirect).
+  cert_issuer acme {
+    disable_http_challenge
   }
-}
-
-# Public certificates, pulled from remote (modules/nixos/edge-certs.nix)
-(public_cert) {
-  tls /certs/{args[0]}/{args[0]}.crt /certs/{args[0]}/{args[0]}.key
+  servers :443 {
+    listener_wrappers {
+      # remote prepends each connection with a PROXY protocol header carrying the
+      # client's address; the other sources (LAN, workstations over Nebula) are
+      # taken as they are
+      proxy_protocol {
+        allow @edge_ip@/32
+        fallback_policy skip
+      }
+      tls
+    }
+  }
 }
 
 (authelia) {
@@ -27,13 +37,11 @@
 
 # Authelia portal
 auth.@domain@ {
-  import public_cert auth.@domain@
   reverse_proxy localhost:@authelia_port@
 }
 
 # Home Assistant (HTTPS for laptop/remote, HTTP for Android app on LAN)
 assistant.@domain@ {
-  import public_cert assistant.@domain@
   reverse_proxy localhost:@ha_port@
 }
 
@@ -43,14 +51,12 @@ http://assistant.@domain@ {
 
 # Jellyfin (has its own auth)
 medias.@domain@ {
-  import public_cert medias.@domain@
   reverse_proxy localhost:@jellyfin_port@
 }
 
 # FileBrowser Quantum, on a socket only this container mounts
 # (config/server/filebrowser/config.yaml)
 files.@domain@ {
-  import public_cert files.@domain@
 
   # Share links: page, assets and API all live under /public/, without Authelia. The
   # app checks each share's code and expiration itself; nothing there answers without a
@@ -70,7 +76,6 @@ files.@domain@ {
 
 # qBittorrent
 torrents.@domain@ {
-  import public_cert torrents.@domain@
   import authelia
   # qBittorrent's CSRF check answers 401 when the Referer host differs from
   # Host, which is the case right after the Authelia login redirect
@@ -81,42 +86,36 @@ torrents.@domain@ {
 
 # Prowlarr
 prowlarr.@domain@ {
-  import public_cert prowlarr.@domain@
   import authelia
   reverse_proxy localhost:@prowlarr_port@
 }
 
 # Sonarr
 sonarr.@domain@ {
-  import public_cert sonarr.@domain@
   import authelia
   reverse_proxy localhost:@sonarr_port@
 }
 
 # Radarr
 radarr.@domain@ {
-  import public_cert radarr.@domain@
   import authelia
   reverse_proxy localhost:@radarr_port@
 }
 
 # Bazarr
 bazarr.@domain@ {
-  import public_cert bazarr.@domain@
   import authelia
   reverse_proxy localhost:@bazarr_port@
 }
 
 # Cleanuparr
 cleanuparr.@domain@ {
-  import public_cert cleanuparr.@domain@
   import authelia
   reverse_proxy localhost:@cleanuparr_port@
 }
 
 # autobrr
 autobrr.@domain@ {
-  import public_cert autobrr.@domain@
   import authelia
   reverse_proxy localhost:@autobrr_port@
 }
@@ -124,7 +123,6 @@ autobrr.@domain@ {
 # Grafana (signs the Authelia user in through the Remote-User header), on a socket only
 # this container mounts (modules/nixos/monitoring.nix)
 grafana.@domain@ {
-  import public_cert grafana.@domain@
   import authelia
   reverse_proxy unix//run/grafana/grafana.sock
 }

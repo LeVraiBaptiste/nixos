@@ -45,26 +45,29 @@ flowchart LR
     server & desktop & laptop & phone -. "where is X?" .-> remote
     desktop <== "direct (LAN)" ==> server
     laptop <== "direct, or relayed as ciphertext" ==> desktop
-    remote == "edge relay" ==> server
+    remote == "TLS stream, untouched" ==> server
 ```
 
 ## Request path
 
-Public traffic for `*.<domain>` hits Caddy on `remote` (Let's Encrypt), which relays it
-through the tunnel to a second Caddy on `server` (`tls internal`). That one routes by
-host, and puts Authelia in front of the services that have no login of their own.
+Public traffic for `*.<domain>` hits nginx on `remote`, which only reads the SNI and
+splices the encrypted stream through the tunnel to Caddy on `server`. TLS ends there
+(Let's Encrypt certificates, TLS-ALPN-01): `remote` never holds a key nor sees a request
+in clear. Caddy routes by host, and puts Authelia in front of the services that have no
+login of their own.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as Browser
-    participant E as Caddy (remote)
+    participant E as nginx (remote)
     participant C as Caddy (server)
     participant A as Authelia
     participant S as Service
 
-    U->>E: HTTPS sonarr.domain
-    E->>C: reverse_proxy over Nebula (SNI kept)
+    U->>E: TLS, SNI sonarr.domain
+    E->>C: same encrypted stream over Nebula
+    U->>C: TLS end to end
     C->>A: forward_auth
     alt not logged in
         A-->>U: redirect to auth.domain (2FA)

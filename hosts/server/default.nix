@@ -15,7 +15,6 @@
     ../../modules/nixos/ssh.nix
     ../../modules/nixos/docker.nix
     ../../modules/nixos/docker-compose.nix
-    ../../modules/nixos/edge-certs.nix
     ../../modules/nixos/server-network.nix
     ../../modules/nixos/monitoring.nix
     ../../modules/nixos/logging.nix

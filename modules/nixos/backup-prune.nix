@@ -7,7 +7,7 @@
 { pkgs, vars, ... }:
 let
   remoteIp = vars.nebula.hosts.remote.ip;
-  knownHosts = pkgs.writeText "remote-known-hosts" "${remoteIp} ${vars.edgeCerts.remoteHostKey}\n";
+  knownHosts = pkgs.writeText "remote-known-hosts" "${remoteIp} ${vars.sshHostKeys.remote}\n";
   # Created with: ssh-keygen -t ed25519 -N "" -C restic-prune@desktop -f ~/.ssh/restic-prune
   key = "$HOME/.ssh/restic-prune";
   # The password is read from the secrets of the deployed configuration (the copy in the

@@ -6,7 +6,7 @@ Four NixOS hosts in one flake, joined by a Nebula mesh whose lighthouse is `remo
 
 | Host      | Where            | Role                                                        |
 |-----------|------------------|-------------------------------------------------------------|
-| `remote`  | OVH, public IP   | Nebula lighthouse + relay, public ingress (native Caddy, Let's Encrypt) |
+| `remote`  | OVH, public IP   | Nebula lighthouse + relay, public ingress (TLS passthrough, nginx) |
 | `server`  | Home LAN, NAT    | Dell T330, every self-hosted service (one docker-compose)   |
 | `desktop` | Home LAN, NAT    | Workstation, deploys the two machines above over SSH        |
 | `laptop`  | Anywhere         | Roaming workstation, reaches the others through the mesh    |
@@ -21,7 +21,7 @@ flowchart LR
     internet(("Internet"))
 
     subgraph ovh["OVH"]
-        remote["<b>remote</b><br>10.20.0.1<br>Caddy :80/:443<br>Nebula lighthouse + relay :4242"]
+        remote["<b>remote</b><br>10.20.0.1<br>nginx :80/:443 (SNI passthrough)<br>Nebula lighthouse + relay :4242"]
     end
 
     subgraph home["Home LAN (NAT)"]
@@ -36,7 +36,7 @@ flowchart LR
     server & desktop & laptop & phone -. "where is X?" .-> remote
     desktop <== "direct (LAN)" ==> server
     laptop <== "direct, or relayed as ciphertext" ==> desktop
-    remote == "edge relay" ==> server
+    remote == "TLS stream, untouched" ==> server
 ```
 
 - Every pair of hosts gets its own end-to-end tunnel. `remote` is the lighthouse (address
@@ -53,27 +53,34 @@ and the phone setup are in [nebula-setup.md](nebula-setup.md).
 
 ## Ingress
 
-There are two Caddy instances:
+TLS ends on the server only. `remote` is a dumb gateway: it never holds a private key
+and never sees a request in clear, so taking it over yields no password, session or
+file.
 
-- **Edge** (`remote`, `modules/nixos/edge.nix`): native NixOS Caddy, owns 80/443 and gets
-  real certificates. It declares one virtual host per server subdomain and relays it to
-  `https://10.20.0.3` over Nebula, keeping the original `Host` and SNI. A catch-all on `:80`
-  aborts requests for undeclared hosts; on 443 they fail the TLS handshake.
-- **Server** (`config/server/Caddyfile`, in docker-compose): `tls internal`, routes by
-  host to `localhost:<port>`, and trusts `X-Forwarded-*` only from `10.20.0.1`. The edge
-  skips verification of its internal certificate.
+- **Edge** (`remote`, `modules/nixos/edge.nix`): nginx `stream` owns 443. It reads the
+  SNI of the ClientHello (`ssl_preread`) and splices the TCP stream of any
+  `*.<domain>` (at any depth, like the wildcard DNS record) to `10.20.0.3:443` over
+  Nebula, prefixed with a PROXY protocol header carrying the client's address. Other
+  names, or no SNI, are closed at once. Port 80 only answers a redirect to HTTPS
+  (`444` for unknown hosts).
+- **Server** (`config/server/Caddyfile`, in docker-compose): terminates TLS with its own
+  Let's Encrypt certificates, obtained through TLS-ALPN-01 (the challenge rides the same
+  passthrough; HTTP-01 is off since port 80 is not forwarded). On `:443` it reads the
+  PROXY header from `10.20.0.1` only; LAN and workstation clients connect without one.
+  Routes by host to `localhost:<port>` or a socket.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as Browser
-    participant E as Caddy (remote)
+    participant E as nginx (remote)
     participant C as Caddy (server)
     participant A as Authelia
     participant S as Service
 
-    U->>E: HTTPS sonarr.domain
-    E->>C: reverse_proxy https://10.20.0.3 over Nebula (SNI kept)
+    U->>E: TLS ClientHello, SNI sonarr.domain
+    E->>C: PROXY header + same TCP stream over Nebula
+    U->>C: TLS handshake, end to end
     C->>A: forward_auth /api/authz/forward-auth
     alt not logged in
         A-->>U: redirect to auth.domain (password + 2FA)
@@ -83,6 +90,13 @@ sequenceDiagram
         S-->>U: response
     end
 ```
+
+What `remote` still sees: client addresses, the requested names, volumes and timing; it
+can also cut the service. What it could still try is getting its own certificate, since
+the DNS points at it: the CAA records of the domain (at OVH, not in this repository)
+restrict issuance to Let's Encrypt and to the server's ACME account (`accounturi`), with
+TLS-ALPN-01 as the only method (`issue`), and DNS-01 for future wildcards (`issuewild`).
+A new account means updating them ([disaster-recovery.md](disaster-recovery.md#server)).
 
 | Subdomain    | Service        | Auth                       |
 |--------------|----------------|----------------------------|
@@ -99,9 +113,8 @@ sequenceDiagram
 | `autobrr`    | autobrr        | Authelia                   |
 | `grafana`    | Grafana        | Authelia (signs in the same user) |
 
-Adding a subdomain means touching both sides: `serverSubdomains` in `edge.nix` and a
-block in the server's Caddyfile. Apps hosted on `remote` itself just add their own
-`services.caddy.virtualHosts`.
+Adding a subdomain only touches the server's Caddyfile: the edge forwards every
+`*.<domain>`, and Caddy gets the certificate on its first reload.
 
 ## Server services
 
@@ -212,7 +225,7 @@ The directories are created by `systemd.tmpfiles` in `hosts/server/default.nix`.
 | Decision | Rationale |
 |----------|-----------|
 | Hub on a rented server, clients dial out | No port forwarding at home; the home IP never matters |
-| Two Caddys (edge + server) | The edge only relays and holds the public certificates; routing and auth stay next to the services, and also work on the LAN |
+| TLS passthrough on the edge, TLS ends on the server | The internet-facing machine holds no key and sees no plaintext; routing, auth and certificates stay next to the services, and also work on the LAN |
 | Authelia on the server, not the edge | Same portal from the LAN and from outside; the edge has no state |
 | Plain docker-compose rendered by Nix | Upstream images and compose syntax as documented, still deployed by `nixos-rebuild` alone |
 | Download stack inside gluetun | Kill switch by construction: no route out except the VPN |
