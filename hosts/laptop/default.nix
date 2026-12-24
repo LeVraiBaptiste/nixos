@@ -33,6 +33,7 @@
     ../../modules/nixos/qbittorrent.nix
     ../../modules/nixos/sshfs.nix
     ../../modules/nixos/torrent-mode-gnome.nix
+    ../../modules/nixos/network-scope.nix
 
     # Home
     ../../modules/home/ssh.nix

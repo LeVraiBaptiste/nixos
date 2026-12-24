@@ -21,16 +21,17 @@ Always rebuild through `scripts/rebuild.sh` (fish alias `rebuild`): it decrypts 
 - `flake.nix` - Flake entry point with `desktop`, `laptop`, `server`, and `remote` configurations (nixpkgs unstable, home-manager, disko, sops-nix, zen-browser, claude-foreman, gamepad-desktop)
 - `hosts/` - Host-specific configurations (each host is a directory with `default.nix` + `hardware-configuration.nix`)
     - `desktop/` - Desktop: nvidia, Steam, dictation server (Whisper) + ollama, OBS, DaVinci Resolve, gamepad-desktop, weekly restic prune
-    - `laptop/` - Laptop: lighter config (Intel graphics, no nvidia), dictation client using the desktop's server, sshfs
+    - `laptop/` - Laptop: lighter config (Intel graphics, no nvidia), dictation client using the desktop's server, sshfs, network-scope tile
     - `server/` - Home server (Dell T330): docker-compose services (Home Assistant + Thread/Matter, Jellyfin, Authelia, media stack behind gluetun), Prometheus/Loki/Grafana, nightly restic backups
     - `remote/` - Public-facing gateway: Nebula lighthouse + relay, TLS passthrough ingress (`modules/nixos/edge.nix`, nginx SNI routing), append-only restic repository, uses disko
 - `modules/` - Modular components:
-    - `nixos/` - System-level NixOS modules: workstation (boot, network, bluetooth, gnome, audio, printing, nvidia, intel-graphics, steam, browsers, dictation, obs, ollama, torrent-mode-gnome, ...), server (docker-compose, server-network, monitoring, logging, gluetun-watchdog, torrent-mode-server, backup-client), remote (edge, backup-repo), shared (nix, nebula, ssh, locale)
+    - `nixos/` - System-level NixOS modules: workstation (boot, network, bluetooth, gnome, audio, printing, nvidia, intel-graphics, steam, browsers, dictation, obs, ollama, torrent-mode-gnome, network-scope, ...), server (docker-compose, server-network, monitoring, logging, gluetun-watchdog, torrent-mode-server, backup-client), remote (edge, backup-repo), shared (nix, nebula, ssh, locale)
     - `home/` - Home-manager modules (git, fish, dev tools, claude-code, ghostty, kitty, neovim, tmux, lazygit, messaging, ssh, locale)
 - `config/` - Dotfiles and service configs
     - `nvim/` - Neovim configuration (NvChad-based)
     - `ghostty.conf`, `kitty.conf`, `lazygit.yml`, `tmux.conf` - Terminal/tool configs
     - `gnome-torrent-mode/` - GNOME Shell extension (quick settings toggle for the server's torrent profiles)
+    - `gnome-network-scope/` - GNOME Shell extension (quick settings toggle restricting the laptop to LAN + Nebula or Nebula only)
     - `server/` - Server docker-compose, Caddyfile and app configs (Authelia, autobrr, qbit-manage, Jellyfin branding)
     - `remote/nginx.conf` - remote's whole nginx config (SNI passthrough to the server, port 80 redirect), placeholders filled by `modules/nixos/edge.nix`
 - `scripts/` - Shell/Python scripts (rebuild, dictation and Whisper, Nebula certificates, IPMI fan control, orca-ide bump, server SSD migration)

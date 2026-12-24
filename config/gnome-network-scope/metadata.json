@@ -1,0 +1,7 @@
+{
+  "uuid": "network-scope@levraibaptiste.github.io",
+  "name": "Network Scope",
+  "description": "Restrict this host to the LAN and Nebula, or to Nebula only, from the quick settings.",
+  "shell-version": ["49", "50", "51"],
+  "url": "https://github.com/LeVraiBaptiste"
+}
