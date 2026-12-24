@@ -49,6 +49,13 @@
     ../../modules/home/messaging.nix
   ];
 
+  # The Arc A370M dGPU (no display wired to it) stays in D0 by default: i915 leaves its
+  # runtime PM on "on". Letting it suspend cuts ~11 W on battery (20.9 W -> 9.7 W idle).
+  # "bind" too, in case i915 resets it when it probes the device after the "add" event.
+  services.udev.extraRules = ''
+    ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0x5693", ATTR{power/control}="auto"
+  '';
+
   # Wake-on-LAN
   environment.systemPackages = with pkgs; [ wol ];
 
